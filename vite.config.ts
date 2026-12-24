@@ -2,9 +2,20 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
+// Shown at the bottom of the app so it is clear which build is running.
+const builtAt = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+}).format(new Date());
+
 // https://vite.dev/config/
 export default defineConfig({
   base: "/taro/",
+  define: { __APP_VERSION__: JSON.stringify(builtAt) },
   plugins: [
     react(),
     VitePWA({
