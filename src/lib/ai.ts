@@ -58,6 +58,12 @@ interface CallOptions {
   onText?: (textSoFar: string) => void;
 }
 
+/** A failure that usually passes on the next try: the service was busy or the connection dropped. */
+class TransientError extends Error {}
+
+const TRANSIENT_STATUS = new Set([429, 500, 502, 503, 504, 529]);
+const RETRY_DELAY_MS = 1500;
+
 async function callClaude(
   apiKey: string,
   messages: ChatMessage[],
@@ -78,6 +84,8 @@ async function callClaude(
       ...(fast ? { thinking: { type: "disabled" } } : {}),
       ...(onText ? { stream: true } : {}),
     }),
+  }).catch(() => {
+    throw new TransientError("인터넷 연결이 불안정해 요청을 보내지 못했어요.");
   });
 
   if (!res.ok) {
@@ -85,12 +93,15 @@ async function callClaude(
     if (res.status === 401) {
       throw new Error("API 키가 올바르지 않습니다. 설정에서 키를 다시 확인해주세요.");
     }
-    throw new Error(`요청 실패 (${res.status}): ${text.slice(0, 200)}`);
+    const Failure = TRANSIENT_STATUS.has(res.status) ? TransientError : Error;
+    throw new Failure(`요청 실패 (${res.status}): ${text.slice(0, 200)}`);
   }
 
   if (onText) {
-    const { text, stopReason } = await readTextStream(res, onText);
-    if (!text) throw new Error("Claude 응답에서 텍스트를 찾지 못했습니다.");
+    const { text, stopReason } = await readTextStream(res, onText).catch((e: unknown) => {
+      throw new TransientError(e instanceof Error ? e.message : "답변을 받는 중에 연결이 끊겼어요.");
+    });
+    if (!text) throw new TransientError("Claude 응답에서 텍스트를 찾지 못했습니다.");
     return { text, truncated: stopReason === "max_tokens" };
   }
 
@@ -99,8 +110,19 @@ async function callClaude(
     stop_reason?: string;
   };
   const text = data.content?.find((b) => b.type === "text")?.text;
-  if (!text) throw new Error("Claude 응답에서 텍스트를 찾지 못했습니다.");
+  if (!text) throw new TransientError("Claude 응답에서 텍스트를 찾지 못했습니다.");
   return { text, truncated: data.stop_reason === "max_tokens" };
+}
+
+/** Chat consultation retries a passing failure once by itself, so the counselor doesn't have to. */
+async function callWithRetry(apiKey: string, messages: ChatMessage[], options: CallOptions) {
+  try {
+    return await callClaude(apiKey, messages, options);
+  } catch (e) {
+    if (!options.fast || !(e instanceof TransientError)) throw e;
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    return callClaude(apiKey, messages, options);
+  }
 }
 
 /** Runs the conversation, automatically asking Claude to continue if a reply gets cut off by max_tokens. */
@@ -111,7 +133,7 @@ async function runToCompletion(apiKey: string, messages: ChatMessage[], options:
   for (let attempt = 0; attempt < 3; attempt++) {
     const before = fullText;
     const onText = options.onText && ((soFar: string) => options.onText!(before + soFar));
-    const { text, truncated } = await callClaude(apiKey, working, { ...options, onText });
+    const { text, truncated } = await callWithRetry(apiKey, working, { ...options, onText });
     fullText += text;
     if (!truncated) break;
     working.push({ role: "assistant", content: text });
