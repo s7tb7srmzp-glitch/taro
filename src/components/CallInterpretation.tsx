@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CallReaction, CallScript } from "../lib/types";
-import { estimateSpeechSeconds } from "../lib/callText";
+import { ChatMessages, CopyButton, splitMessages } from "./ChatMessages";
 
 interface CallInterpretationProps {
   script: CallScript;
@@ -17,7 +17,7 @@ const NOTE_SECTIONS: { key: keyof NonNullable<CallScript["notes"]>; title: strin
   { key: "cautions", title: "해석할 때 주의할 점" },
 ];
 
-/** Top of the call screen: the reading itself (15s conclusion, 1-minute detail, study notes). */
+/** Top of the chat screen: the reading itself (first reply, card messages, counselor notes). */
 export function CallInterpretation({ script, reactions, facts, onRemoveFact }: CallInterpretationProps) {
   const hasFollowUps = reactions.length > 0;
   const [detailOpen, setDetailOpen] = useState(!hasFollowUps);
@@ -27,30 +27,28 @@ export function CallInterpretation({ script, reactions, facts, onRemoveFact }: C
     if (hasFollowUps) setDetailOpen(false);
   }, [hasFollowUps]);
 
-  const seconds = estimateSpeechSeconds(script.coreConclusion);
   const revisions = reactions.filter((r) => r.revision);
 
   return (
     <div className="call-reading">
       <section className="call-core">
         <div className="call-core__head">
-          <h3>📣 15초 핵심 결론</h3>
-          {script.coreConclusion && (
-            <span className={`call-core__badge${seconds > 18 ? " call-core__badge--long" : ""}`}>약 {seconds}초</span>
-          )}
+          <h3>💬 첫 답변</h3>
+          {script.coreConclusion && <CopyButton text={script.coreConclusion} />}
         </div>
-        <p>{script.coreConclusion || "핵심 결론이 비어 있어요. 대본을 다시 생성해주세요."}</p>
+        <p>{script.coreConclusion || "첫 답변이 비어 있어요. 다시 생성해주세요."}</p>
       </section>
 
       {script.detail && (
         <details className="call-fold" open={detailOpen} onToggle={(e) => setDetailOpen(e.currentTarget.open)}>
-          <summary>🗣 1분 상세 설명</summary>
-          <p className="call-fold__script">{script.detail}</p>
+          <summary>🃏 카드 해석 메시지 ({splitMessages(script.detail).length}개)</summary>
+          <CopyButton text={[script.coreConclusion, script.detail].filter(Boolean).join("\n\n")} label="첫 답변 + 해석 전체 복사" />
+          <ChatMessages text={script.detail} />
         </details>
       )}
 
       <details className="call-fold call-fold--study">
-        <summary>📚 해석 근거 (상담사 참고용 · 읽어주는 대본 아님)</summary>
+        <summary>📚 해석 근거 (상담사만 보기 · 보내지 않아요)</summary>
         <div className="call-fold__body">
           {script.notes ? (
             NOTE_SECTIONS.filter((s) => script.notes![s.key]).map((s) => (

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SessionForm } from "./SessionForm";
-import { SpreadPicker } from "./SpreadPicker";
+import { ChatSetup } from "./ChatSetup";
 import { SpreadBoard } from "./SpreadBoard";
 import { CardPickerPanel } from "./CardPickerPanel";
 import { CallScriptPanel } from "./CallScriptPanel";
@@ -13,7 +12,7 @@ import { CallComposer } from "./CallComposer";
 import { CallFollowUp } from "./CallFollowUp";
 import { CallClosingPanel } from "./CallClosingPanel";
 import { SettingsPanel } from "./SettingsPanel";
-import { SPREADS_BY_ID } from "../data/spreads";
+import { CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
 import type {
   CallClosing,
   CallExtraCard,
@@ -145,7 +144,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   const [backupStatusIsError, setBackupStatusIsError] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const spread = spreadId ? SPREADS_BY_ID[spreadId] : null;
+  const spread = spreadId ? CHAT_SPREADS_BY_ID[spreadId] : null;
   const usedCardIds = useMemo(
     () => new Set([...Object.values(placements), ...extraCards.map((x) => x.cardId)]),
     [placements, extraCards],
@@ -160,7 +159,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
 
   const canGenerate = allSlotsFilled && apiKeyPresent;
   const generateHint = !allSlotsFilled
-    ? "모든 칸에 카드를 배치하면 대본을 생성할 수 있어요."
+    ? "모든 칸에 카드를 배치하면 채팅 답변을 만들 수 있어요."
     : !apiKeyPresent
       ? "설정에서 Anthropic API 키를 먼저 등록해주세요."
       : undefined;
@@ -332,7 +331,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       resetExtra();
       setSaved(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "대본 생성 중 오류가 발생했어요.");
+      setError(e instanceof Error ? e.message : "답변 생성 중 오류가 발생했어요.");
     } finally {
       setLoading(false);
     }
@@ -433,7 +432,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       setSaved(false);
       scrollTo(closingRef.current);
     } catch (e) {
-      setClosingError(e instanceof Error ? e.message : "마무리 대본 생성 중 오류가 발생했어요.");
+      setClosingError(e instanceof Error ? e.message : "마무리 메시지 생성 중 오류가 발생했어요.");
     } finally {
       setClosingLoading(false);
     }
@@ -666,9 +665,9 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
 
   const disclaimer = (
     <p className="call-disclaimer">
-      ⚠️ 이 모드는 상담사를 돕는 보조 도구예요. 상담은 상담사가 이끌고, AI는 필요할 때만 대본을
+      ⚠️ 이 모드는 채팅 상담을 돕는 보조 도구예요. AI 답변은 초안이니 보내기 전에 꼭 읽고
       제안해요. 의료·법률·재정적 결정을 대신하지 않고, 제3자의 마음이나 미래를 단정하지 않아요.
-      카드 정보와 상담사가 입력한 내담자 발언은 대본 생성을 위해 외부 AI(Anthropic Claude API)로
+      사연, 카드 정보, 붙여넣은 채팅은 답변 생성을 위해 외부 AI(Anthropic Claude API)로
       전송되니, 실제 서비스에서는 내담자에게 이를 안내하고 동의를 받아주세요.
     </p>
   );
@@ -680,7 +679,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
           <button type="button" className="btn btn--ghost" onClick={onExit}>
             ‹ 학습 모드로
           </button>
-          <h1>📞 전화상담 모드</h1>
+          <h1>💬 채팅상담 모드</h1>
           <div className="app-header__actions">
             <button type="button" className="btn btn--ghost" onClick={() => setShowSettings(true)}>
               {apiKeyPresent ? "설정" : "AI 설정 필요"}
@@ -690,15 +689,13 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
 
         {disclaimer}
 
-        <section className="setup-section">
-          <h2>1. 상담 정보</h2>
-          <SessionForm value={session} onChange={setSession} />
-        </section>
-
-        <section className="setup-section">
-          <h2>2. 스프레드 선택</h2>
-          <SpreadPicker selectedId={spreadId} onSelect={setSpreadId} />
-        </section>
+        <ChatSetup
+          session={session}
+          onSessionChange={setSession}
+          spreadId={spreadId}
+          onSelectSpread={setSpreadId}
+          apiKeyPresent={apiKeyPresent}
+        />
 
         <button type="button" className="btn btn--primary btn--large" disabled={!canStart} onClick={handleStart}>
           상담 시작하기
@@ -711,7 +708,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
           ) : (
             <ul className="reading-list">
               {sessions.map((s) => {
-                const sSpread = SPREADS_BY_ID[s.spreadId];
+                const sSpread = CHAT_SPREADS_BY_ID[s.spreadId];
                 return (
                   <li key={s.id} className="reading-list__item">
                     <button type="button" className="reading-list__open" onClick={() => openSession(s)}>
@@ -772,7 +769,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
         >
           {confirmLeave ? "저장 안 한 상담이 지워져요" : "‹ 처음으로"}
         </button>
-        <h1>📞 전화상담 모드</h1>
+        <h1>💬 채팅상담 모드</h1>
         <div className="app-header__actions">
           <button type="button" className="btn btn--ghost" onClick={() => setShowSettings(true)}>
             설정
@@ -783,13 +780,17 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       <details className="call-disclaimer call-disclaimer--compact">
         <summary>⚠️ 보조 도구 · 개인정보 안내</summary>
         의료·법률·재정적 결정을 대신하지 않고, 제3자의 마음이나 미래를 단정하지 않아요. 카드 정보와
-        입력한 내담자 발언은 대본 생성을 위해 외부 AI(Anthropic Claude API)로 전송돼요. 이름·연락처 등
+        입력한 사연과 채팅은 답변 생성을 위해 외부 AI(Anthropic Claude API)로 전송돼요. 이름·연락처 등
         민감한 정보는 입력하지 마세요.
       </details>
 
       <p className="call-summary">
         <strong>{session.querentName || "(이름 없음)"}</strong> · Q. {session.question}
       </p>
+      <details className="call-fold">
+        <summary>📝 사연 전체 보기</summary>
+        <p className="call-fold__body-text">{session.question}</p>
+      </details>
 
       {!script ? (
         <>
@@ -854,7 +855,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
             <h2 className="call-zone__title">후속 상담</h2>
             {reactions.length === 0 ? (
               <p className="call-zone__empty">
-                내담자 반응을 입력하고 "다음 상담 대본 생성"을 누르면 여기에 할 말과 다음 질문이 나와요.
+                내담자의 채팅을 붙여넣고 "답장 만들기"를 누르면 여기에 보낼 메시지가 나와요.
               </p>
             ) : (
               <CallFollowUp reactions={reactions} readings={followReadings} />
@@ -882,7 +883,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
                 🔮 후속 리딩 시작
               </button>
               <button type="button" className="btn" onClick={handleCloseCall} disabled={closingLoading}>
-                {closingLoading ? "마무리 대본 만드는 중…" : closing ? "마무리 대본 다시 만들기" : "👋 상담 마무리"}
+                {closingLoading ? "마무리 메시지 만드는 중…" : closing ? "마무리 메시지 다시 만들기" : "👋 상담 마무리"}
               </button>
             </div>
             <div ref={closingRef}>
@@ -893,7 +894,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
           {loading && (
             <div className="call-loading" role="status">
               <span className="call-spinner" aria-hidden="true" />
-              <span>대본을 다시 만드는 중이에요… 보통 10~30초 걸려요.</span>
+              <span>답변을 다시 만드는 중이에요… 보통 10~30초 걸려요.</span>
             </div>
           )}
           {!loading && error && (

@@ -1,13 +1,13 @@
 import type { CallFollowReading } from "../lib/types";
 import { CARDS_BY_ID } from "../data/cards";
-import { SPREADS_BY_ID } from "../data/spreads";
-import { estimateSpeechSeconds } from "../lib/callText";
+import { CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
+import { ChatMessages, CopyButton } from "./ChatMessages";
 import { CallCardStrip } from "./CallCardStrip";
 import { CardFace } from "./CardFace";
 
 export function readingTypeLabel(reading: CallFollowReading): string {
   if (reading.kind === "spread") {
-    return `새 스프레드 · ${(reading.spreadId && SPREADS_BY_ID[reading.spreadId]?.name) || reading.spreadId}`;
+    return `새 스프레드 · ${(reading.spreadId && CHAT_SPREADS_BY_ID[reading.spreadId]?.name) || reading.spreadId}`;
   }
   return `보충 카드 ${reading.cardIds?.length ?? 0}장`;
 }
@@ -46,8 +46,7 @@ export function CallReadingNav({ initialQuestion, readings, selectedId, onSelect
 
 /** A past follow-up reading: its cards (in its own spread) and the result, read-only. */
 export function CallFollowReadingView({ reading }: { reading: CallFollowReading }) {
-  const spread = reading.kind === "spread" && reading.spreadId ? SPREADS_BY_ID[reading.spreadId] : undefined;
-  const seconds = estimateSpeechSeconds(reading.result.conclusion);
+  const spread = reading.kind === "spread" && reading.spreadId ? CHAT_SPREADS_BY_ID[reading.spreadId] : undefined;
   return (
     <div className="call-reading call-follow-reading">
       <p className="call-follow-reading__meta">
@@ -75,8 +74,8 @@ export function CallFollowReadingView({ reading }: { reading: CallFollowReading 
       {reading.result.conclusion && (
         <section className="call-core">
           <div className="call-core__head">
-            <h3>📣 핵심 결론</h3>
-            <span className={`call-core__badge${seconds > 18 ? " call-core__badge--long" : ""}`}>약 {seconds}초</span>
+            <h3>💬 결론 메시지</h3>
+            <CopyButton text={reading.result.conclusion} />
           </div>
           <p>{reading.result.conclusion}</p>
         </section>
@@ -84,19 +83,19 @@ export function CallFollowReadingView({ reading }: { reading: CallFollowReading 
       {reading.result.cards && (
         <details className="call-fold" open>
           <summary>🃏 카드별 해석</summary>
-          <p className="call-fold__body-text">{reading.result.cards}</p>
+          <ChatMessages text={reading.result.cards} />
         </details>
       )}
       {reading.result.relation && (
         <details className="call-fold">
           <summary>🔗 기존 상담과 연결되는 부분</summary>
-          <p className="call-fold__body-text">{reading.result.relation}</p>
+          <ChatMessages text={reading.result.relation} />
         </details>
       )}
       {reading.result.script && (
         <details className="call-fold">
-          <summary>🗣 그때 한 말</summary>
-          <p className="call-fold__body-text">{reading.result.script}</p>
+          <summary>💬 그때 보낸 답장</summary>
+          <ChatMessages text={reading.result.script} />
         </details>
       )}
     </div>

@@ -1,14 +1,16 @@
-import { SPREADS } from "../data/spreads";
+import { SPREADS, type SpreadTemplate } from "../data/spreads";
 
 interface SpreadPickerProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** Which spreads to offer; study mode uses the registered list. */
+  spreads?: SpreadTemplate[];
 }
 
-export function SpreadPicker({ selectedId, onSelect }: SpreadPickerProps) {
+export function SpreadPicker({ selectedId, onSelect, spreads = SPREADS }: SpreadPickerProps) {
   return (
     <div className="spread-picker">
-      {SPREADS.map((spread) => (
+      {spreads.map((spread) => (
         <button
           key={spread.id}
           type="button"

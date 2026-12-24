@@ -203,7 +203,7 @@ export default function App() {
           <p>스프레드를 선택하고, 카드를 직접 골라 배치해보세요.</p>
           <div className="app-header__actions">
             <button type="button" className="btn btn--ghost" onClick={() => setAppMode("call")}>
-              📞 전화상담 모드
+              💬 채팅상담 모드
             </button>
             <button type="button" className="btn btn--ghost" onClick={() => setShowSettings(true)}>
               {apiKeyPresent ? "설정" : "AI 설정 필요"}

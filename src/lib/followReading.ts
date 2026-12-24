@@ -1,10 +1,10 @@
-import { SPREADS_BY_ID } from "../data/spreads";
+import { CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
 import type { ExtraCardFlow, ExtraFlowStatus } from "./types";
 
 /** Cards still needed before the flow can be read (required positions for a new spread). */
 export function flowMissingSlots(flow: ExtraCardFlow): number {
   if (flow.kind === "spread") {
-    const spread = flow.spreadId ? SPREADS_BY_ID[flow.spreadId] : undefined;
+    const spread = flow.spreadId ? CHAT_SPREADS_BY_ID[flow.spreadId] : undefined;
     if (!spread) return 1;
     const placements = flow.placements ?? {};
     return spread.positions.filter((p) => !p.optional && !placements[p.id]).length;

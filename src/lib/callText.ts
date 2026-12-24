@@ -1,10 +1,5 @@
 import type { CallGuideKind, CallNext } from "./types";
 
-/** Rough spoken length for Korean at ~5 syllables per second. */
-export function estimateSpeechSeconds(text: string): number {
-  return Math.max(1, Math.round(text.replace(/\s/g, "").length / 5));
-}
-
 export const GUIDE_KIND_TEXT: Record<CallGuideKind, string> = {
   confirm: "확인 질문",
   deepen: "심화 질문",

@@ -747,6 +747,58 @@ h2 {
   font-weight: 600;
 }
 
+/* chat consultation: story input, spread suggestions, copyable messages */
+.chat-story {
+  resize: vertical;
+}
+
+.chat-recommend {
+  margin-top: 10px;
+}
+
+.chat-recommend__rank {
+  font-size: 0.72rem;
+  opacity: 0.65;
+}
+
+.chat-selected {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+}
+
+.chat-messages {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-messages__item {
+  background: rgba(244, 233, 216, 0.08);
+  border-radius: 14px 14px 14px 4px;
+  padding: 10px 12px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat-messages__item p {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.65;
+  font-size: 0.98rem;
+  font-weight: 400;
+}
+
+.chat-copy {
+  align-self: flex-end;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  min-height: 32px;
+}
+
 .call-summary {
   margin: 0;
   font-size: 0.88rem;
@@ -915,6 +967,7 @@ h2 {
 }
 
 .call-core p {
+  white-space: pre-wrap;
   margin: 0;
   font-size: 1.08rem;
   font-weight: 600;

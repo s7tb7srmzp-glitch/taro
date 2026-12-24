@@ -3,6 +3,7 @@ import type { CallFollowReading, CallReaction } from "../lib/types";
 import { GUIDE_KIND_TEXT, NEXT_TEXT } from "../lib/callText";
 import { CARDS_BY_ID } from "../data/cards";
 import { readingTypeLabel } from "./CallReadings";
+import { ChatMessages, CopyButton } from "./ChatMessages";
 
 interface CallFollowUpProps {
   reactions: CallReaction[];
@@ -48,20 +49,26 @@ export function CallFollowUp({ reactions, readings }: CallFollowUpProps) {
       {result && (
         <section className="call-extra-reading">
           <h3>{latestReading ? `🔮 후속 리딩 ${latestReading.order} 핵심 결론` : "🃏 추가 카드 답"}</h3>
-          {result.conclusion && <p className="call-extra-reading__answer">{result.conclusion}</p>}
+          {result.conclusion && (
+            <CopyButton
+              text={[result.conclusion, result.cards, latest.answer].filter(Boolean).join("\n\n")}
+              label="결론 + 해석 + 답장 전체 복사"
+            />
+          )}
+          {result.conclusion && <ChatMessages text={result.conclusion} />}
           {(result.cards || result.relation) && (
-            <details className="call-fold call-fold--study">
+            <details className="call-fold" open>
               <summary>카드별 해석 · 기존 상담과 연결</summary>
-              {result.cards && <p className="call-fold__body-text">{result.cards}</p>}
-              {result.relation && <p className="call-fold__body-text">{result.relation}</p>}
+              {result.cards && <ChatMessages text={result.cards} />}
+              {result.relation && <ChatMessages text={result.relation} />}
             </details>
           )}
         </section>
       )}
 
       <section className="call-say">
-        <h3>🗣 지금 상담사가 할 말</h3>
-        <p>{latest.answer}</p>
+        <h3>💬 지금 보낼 답장</h3>
+        <ChatMessages text={latest.answer} />
       </section>
 
       {latest.nextQuestion && (
@@ -71,6 +78,7 @@ export function CallFollowUp({ reactions, readings }: CallFollowUpProps) {
             {latest.nextQuestionKind && <span className="call-ask__kind">{GUIDE_KIND_TEXT[latest.nextQuestionKind]}</span>}
           </h3>
           <p>{latest.nextQuestion}</p>
+          <CopyButton text={latest.nextQuestion} label="질문 복사" />
         </section>
       )}
 

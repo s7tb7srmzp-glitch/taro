@@ -1,5 +1,5 @@
 import type { CallClosing } from "../lib/types";
-import { estimateSpeechSeconds } from "../lib/callText";
+import { CopyButton } from "./ChatMessages";
 
 interface CallClosingPanelProps {
   closing: CallClosing | null;
@@ -16,23 +16,23 @@ const PARTS: { key: keyof Omit<CallClosing, "createdAt">; label: string }[] = [
   { key: "closingLine", label: "마무리 멘트" },
 ];
 
-/** The 20~30 second wrap-up, shown as one script to read top to bottom. */
+/** The wrap-up, sent to the chat as one message. */
 export function CallClosingPanel({ closing, loading, error, onGenerate }: CallClosingPanelProps) {
   if (!closing && !loading && !error) return null;
   const parts = closing ? PARTS.filter((p) => closing[p.key]) : [];
-  const seconds = closing ? estimateSpeechSeconds(parts.map((p) => closing[p.key]).join(" ")) : 0;
+  const message = closing ? parts.map((p) => closing[p.key]).join("\n") : "";
 
   return (
     <section className="call-closing">
       <div className="call-core__head">
-        <h3>👋 상담 마무리 대본</h3>
-        {closing && <span className={`call-core__badge${seconds > 32 ? " call-core__badge--long" : ""}`}>약 {seconds}초</span>}
+        <h3>👋 상담 마무리 메시지</h3>
+        {message && <CopyButton text={message} label="메시지 복사" />}
       </div>
 
       {loading && (
         <div className="call-loading" role="status">
           <span className="call-spinner" aria-hidden="true" />
-          <span>지금까지의 상담으로 마무리 대본을 만드는 중이에요…</span>
+          <span>지금까지의 상담으로 마무리 메시지를 만드는 중이에요…</span>
         </div>
       )}
 

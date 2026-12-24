@@ -56,7 +56,7 @@ export function CallComposer({ onGenerate, disabled, proposalPending, onAcceptPr
       await onGenerate({ tags, remark: remark.trim() });
       clearInput();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "대본 생성 중 오류가 발생했어요.");
+      setError(e instanceof Error ? e.message : "답장 생성 중 오류가 발생했어요.");
     } finally {
       setPending(false);
     }
@@ -64,7 +64,7 @@ export function CallComposer({ onGenerate, disabled, proposalPending, onAcceptPr
 
   return (
     <div className="call-composer no-print">
-      <div className="call-composer__label">내담자 반응 (필요할 때만)</div>
+      <div className="call-composer__label">내담자가 보낸 채팅</div>
       <div className="call-chips" role="group" aria-label="내담자 반응 버튼">
         {REACTION_TAGS.map((tag) => (
           <button
@@ -82,8 +82,8 @@ export function CallComposer({ onGenerate, disabled, proposalPending, onAcceptPr
       <textarea
         id="call-reaction-input"
         className="call-composer__input"
-        placeholder="내담자 발언을 짧게 적어주세요 (키워드만 적어도 돼요) 예: 다시 살고 싶지만 예전처럼 될까 걱정"
-        rows={2}
+        placeholder="내담자의 채팅을 붙여넣어 주세요. 예: 다시 만나고 싶은데 예전처럼 될까 걱정돼요"
+        rows={3}
         value={remark}
         disabled={pending}
         onChange={(e) => {
@@ -98,11 +98,11 @@ export function CallComposer({ onGenerate, disabled, proposalPending, onAcceptPr
         }}
       />
       <p className="call-composer__privacy">
-        입력한 내용은 대본을 만들기 위해 외부 AI(Anthropic Claude API)로 전송돼요. 이름·연락처 같은
-        민감한 정보는 적지 마세요.
+        붙여넣은 채팅은 답장을 만들기 위해 외부 AI(Anthropic Claude API)로 전송돼요. 실명·연락처
+        같은 정보는 지우고 붙여넣으세요.
       </p>
       <button type="button" className="btn btn--primary call-composer__send" onClick={send} disabled={!canSend}>
-        {pending ? "다음 상담 대본 만드는 중…" : "다음 상담 대본 생성"}
+        {pending ? "답장 만드는 중…" : "답장 만들기"}
       </button>
 
       {askIfAnswer && proposalPending && (
@@ -113,7 +113,7 @@ export function CallComposer({ onGenerate, disabled, proposalPending, onAcceptPr
               네, 카드 뽑기
             </button>
             <button type="button" className="btn" onClick={generate}>
-              아니요, 일반 대본으로
+              아니요, 일반 답장으로
             </button>
           </div>
         </div>

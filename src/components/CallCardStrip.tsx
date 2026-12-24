@@ -44,7 +44,7 @@ export function CallCardStrip({ spread, placements, extraCards, onSlotClick, tit
       {expanded ? (
         <>
           <SpreadBoard spread={spread} placements={placements} onSlotClick={onSlotClick ?? (() => {})} />
-          {onSlotClick && <p className="call-card-strip__note">카드를 바꾸면 대본을 다시 생성해주세요.</p>}
+          {onSlotClick && <p className="call-card-strip__note">카드를 바꾸면 답변을 다시 생성해주세요.</p>}
           {extraItems.length > 0 && <ul className="call-card-strip__list">{extraItems}</ul>}
         </>
       ) : (

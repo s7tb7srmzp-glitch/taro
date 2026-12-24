@@ -3,7 +3,7 @@ import { CardPickerPanel } from "./CardPickerPanel";
 import { SpreadBoard } from "./SpreadBoard";
 import { SpreadPicker } from "./SpreadPicker";
 import { CARDS_BY_ID } from "../data/cards";
-import { SPREADS_BY_ID } from "../data/spreads";
+import { CHAT_SPREADS, CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
 import type { ExtraCardFlow, FollowReadingKind } from "../lib/types";
 import { flowMissingSlots } from "../lib/followReading";
 
@@ -69,7 +69,7 @@ export function CallFollowFlow({
   const busy = flow.status === "interpreting";
   const locked = busy || flow.status === "selecting";
   const hasQuestion = flow.question.trim().length > 0;
-  const spread = flow.spreadId ? SPREADS_BY_ID[flow.spreadId] : undefined;
+  const spread = flow.spreadId ? CHAT_SPREADS_BY_ID[flow.spreadId] : undefined;
   const placements = flow.placements ?? {};
   const placedCount = Object.keys(placements).length;
   const missing = flowMissingSlots(flow);
@@ -174,7 +174,7 @@ export function CallFollowFlow({
                 {placedCount > 0 ? "다른 스프레드를 고르면 지금 놓은 카드는 비워져요." : "펼칠 스프레드를 골라주세요."}
                 {flow.suggestedKind === "spread" && flow.spread && ` (AI 추천: ${flow.spread})`}
               </p>
-              <SpreadPicker selectedId={flow.spreadId ?? null} onSelect={chooseSpread} />
+              <SpreadPicker selectedId={flow.spreadId ?? null} onSelect={chooseSpread} spreads={CHAT_SPREADS} />
               {spread && (
                 <button type="button" className="btn btn--ghost" onClick={() => setChangingSpread(false)}>
                   {spread.name} 그대로 두기

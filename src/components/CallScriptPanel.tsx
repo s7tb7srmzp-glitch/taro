@@ -13,7 +13,7 @@ export function CallScriptPanel({ loading, error, onGenerate, canGenerate, hint 
       {loading ? (
         <div className="call-loading" role="status">
           <span className="call-spinner" aria-hidden="true" />
-          <span>상담 대본을 만드는 중이에요… 보통 10~30초 걸려요.</span>
+          <span>채팅 답변을 만드는 중이에요… 보통 10~30초 걸려요.</span>
         </div>
       ) : (
         <button
@@ -22,7 +22,7 @@ export function CallScriptPanel({ loading, error, onGenerate, canGenerate, hint 
           onClick={onGenerate}
           disabled={!canGenerate}
         >
-          상담 대본 생성
+          채팅 답변 생성
         </button>
       )}
 
