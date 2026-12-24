@@ -134,6 +134,8 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const followUpRef = useRef<HTMLElement>(null);
+  /** Set when a new reply is recorded; the scroll waits until it is on screen. */
+  const scrollToReplyRef = useRef(false);
   const closingRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -179,6 +181,17 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     saveCallDraft({ call: buildSession(), saved });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, callId, session, spreadId, placements, script, reactions, extraCards, facts, closing, extraFlow, extraLog, followReadings, saved]);
+
+  useEffect(() => {
+    if (!scrollToReplyRef.current) return;
+    scrollToReplyRef.current = false;
+    // Two frames: the long explanation at the top folds after the first reply and shifts the page.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        followUpRef.current?.querySelector(".call-followup__input")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      ),
+    );
+  }, [reactions]);
 
   useEffect(() => {
     if (!confirmRegen) return;
@@ -406,7 +419,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     commitFlow(flow);
     if (reply.newFacts.length > 0) setFacts((prev) => mergeFacts(prev, reply.newFacts));
     setSaved(false);
-    scrollTo(followUpRef.current);
+    scrollToReplyRef.current = true;
   }
 
   async function handleAskReaction(input: CallTurnInput, onText: (textSoFar: string) => void) {
@@ -616,7 +629,6 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
         setExtraCards((prev) => [...prev, ...flow.cardIds.map((cardId) => ({ id: newId("extra"), cardId, label: question, note }))]);
       }
       setFollowReadings((prev) => [...prev, reading]);
-      setViewReadingId(reading.id);
       recordReply(
         { question: `[후속 리딩 ${reading.order}] ${question}`, kind: "extra-card", readingId: reading.id },
         reply,
@@ -862,25 +874,12 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
             </>
           )}
 
-          <section className="call-zone" aria-label="상담 진행">
-            <h2 className="call-zone__title">상담 진행</h2>
-            <CallGuide script={script} reactions={reactions} onCloseCall={handleCloseCall} />
-            <CallComposer
-              onGenerate={handleAskReaction}
-              disabled={loading || closingLoading || extraFlow?.status === "interpreting"}
-              proposalPending={extraFlow?.status === "proposed"}
-              onAcceptProposal={() => handleAcceptProposal("remark")}
-            />
-          </section>
-
           <section className="call-zone" aria-label="후속 상담" ref={followUpRef}>
-            <h2 className="call-zone__title">후속 상담</h2>
-            {reactions.length === 0 ? (
-              <p className="call-zone__empty">
-                내담자의 채팅을 붙여넣고 "답장 만들기"를 누르면 여기에 보낼 메시지가 나와요.
-              </p>
-            ) : (
-              <CallFollowUp reactions={reactions} readings={followReadings} />
+            {reactions.length > 0 && (
+              <>
+                <h2 className="call-zone__title">상담 대화</h2>
+                <CallFollowUp reactions={reactions} readings={followReadings} />
+              </>
             )}
             <div ref={extraFlowElRef}>
               {extraFlow && (
@@ -902,6 +901,17 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
                 />
               )}
             </div>
+          </section>
+
+          {/* The input sits under the newest reply, like a chat, so the counselor never scrolls back up. */}
+          <section className="call-zone" aria-label="상담 진행">
+            {reactions.length === 0 && <CallGuide script={script} onCloseCall={handleCloseCall} />}
+            <CallComposer
+              onGenerate={handleAskReaction}
+              disabled={loading || closingLoading || extraFlow?.status === "interpreting"}
+              proposalPending={extraFlow?.status === "proposed"}
+              onAcceptProposal={() => handleAcceptProposal("remark")}
+            />
             <div className="call-actions no-print">
               <button type="button" className="btn btn--ghost" onClick={handleStartFollowReading} disabled={!!extraFlow}>
                 🔮 후속 리딩 시작

@@ -27,12 +27,12 @@ function inputSummary(r: CallReaction, reading?: CallFollowReading): string {
   return `내담자: ${r.question}`;
 }
 
-/** Bottom of the call screen: the newest suggested script, plus folded history. */
+/** The conversation in chat order: folded history, then the newest suggested reply. */
 export function CallFollowUp({ reactions, readings }: CallFollowUpProps) {
   const [showOlder, setShowOlder] = useState(false);
   const latest = reactions[reactions.length - 1];
   if (!latest) return null;
-  const older = reactions.slice(0, -1).reverse();
+  const older = reactions.slice(0, -1);
   const readingOf = (r: CallReaction) => (r.readingId ? readings.find((x) => x.id === r.readingId) : undefined);
   const latestReading = readingOf(latest);
   // Older saves kept the extra-card result on the turn itself.
@@ -44,6 +44,29 @@ export function CallFollowUp({ reactions, readings }: CallFollowUpProps) {
 
   return (
     <div className="call-followup">
+      {older.length > 0 && (
+        <>
+          <button
+            type="button"
+            className="btn btn--ghost call-followup__older-toggle no-print"
+            onClick={() => setShowOlder((v) => !v)}
+          >
+            {showOlder ? "이전 대화 접기" : `이전 대화 ${older.length}개 보기`}
+          </button>
+          {showOlder && (
+            <ul className="call-history">
+              {older.map((r, i) => (
+                <li key={i} className="call-history__item">
+                  <p className="call-history__input">{inputSummary(r, readingOf(r))}</p>
+                  <p className="call-history__say">{r.answer}</p>
+                  {r.nextQuestion && <p className="call-history__ask">❓ {r.nextQuestion}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
       <p className="call-followup__input">{inputSummary(latest, latestReading)}</p>
 
       {result && (
@@ -100,29 +123,6 @@ export function CallFollowUp({ reactions, readings }: CallFollowUpProps) {
 
       {latest.proposalSuppressed && (
         <p className="call-followup__suppressed">ℹ️ 추가 카드 제안은 생략했어요 · {latest.proposalSuppressed}</p>
-      )}
-
-      {older.length > 0 && (
-        <>
-          <button
-            type="button"
-            className="btn btn--ghost call-followup__older-toggle no-print"
-            onClick={() => setShowOlder((v) => !v)}
-          >
-            {showOlder ? "이전 대화 접기" : `이전 대화 ${older.length}개 보기`}
-          </button>
-          {showOlder && (
-            <ul className="call-history">
-              {older.map((r, i) => (
-                <li key={i} className="call-history__item">
-                  <p className="call-history__input">{inputSummary(r, readingOf(r))}</p>
-                  <p className="call-history__say">{r.answer}</p>
-                  {r.nextQuestion && <p className="call-history__ask">❓ {r.nextQuestion}</p>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
       )}
     </div>
   );
