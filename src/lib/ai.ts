@@ -15,6 +15,7 @@ import { SPREADS_BY_ID } from "../data/spreads";
 import { CHAT_SPREADS, CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
 import { CARDS_BY_ID } from "../data/cards";
 import { getApiKey } from "./settings";
+import { readTextStream } from "./sse";
 
 const ANTHROPIC_MODEL = "claude-sonnet-5";
 const NO_MARKDOWN_NOTE =
@@ -50,9 +51,17 @@ function buildInterpretationPrompt(
   ].join("\n");
 }
 
+interface CallOptions {
+  /** Answer without thinking first. Used by chat consultation, where the client is waiting. */
+  fast?: boolean;
+  /** Stream the reply, reporting the text so far. */
+  onText?: (textSoFar: string) => void;
+}
+
 async function callClaude(
   apiKey: string,
   messages: ChatMessage[],
+  { fast, onText }: CallOptions = {},
 ): Promise<{ text: string; truncated: boolean }> {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -66,6 +75,8 @@ async function callClaude(
       model: ANTHROPIC_MODEL,
       max_tokens: 4096,
       messages,
+      ...(fast ? { thinking: { type: "disabled" } } : {}),
+      ...(onText ? { stream: true } : {}),
     }),
   });
 
@@ -75,6 +86,12 @@ async function callClaude(
       throw new Error("API 키가 올바르지 않습니다. 설정에서 키를 다시 확인해주세요.");
     }
     throw new Error(`요청 실패 (${res.status}): ${text.slice(0, 200)}`);
+  }
+
+  if (onText) {
+    const { text, stopReason } = await readTextStream(res, onText);
+    if (!text) throw new Error("Claude 응답에서 텍스트를 찾지 못했습니다.");
+    return { text, truncated: stopReason === "max_tokens" };
   }
 
   const data = (await res.json()) as {
@@ -87,12 +104,14 @@ async function callClaude(
 }
 
 /** Runs the conversation, automatically asking Claude to continue if a reply gets cut off by max_tokens. */
-async function runToCompletion(apiKey: string, messages: ChatMessage[]): Promise<string> {
+async function runToCompletion(apiKey: string, messages: ChatMessage[], options: CallOptions = {}): Promise<string> {
   const working = [...messages];
   let fullText = "";
 
   for (let attempt = 0; attempt < 3; attempt++) {
-    const { text, truncated } = await callClaude(apiKey, working);
+    const before = fullText;
+    const onText = options.onText && ((soFar: string) => options.onText!(before + soFar));
+    const { text, truncated } = await callClaude(apiKey, working, { ...options, onText });
     fullText += text;
     if (!truncated) break;
     working.push({ role: "assistant", content: text });
@@ -308,15 +327,15 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     `===마무리===`,
     `(상담을 자연스럽게 마무리하는 채팅 인사 1~2문장.)`,
     `===카드키워드===`,
-    `(카드별 핵심 키워드. 한 줄에 "자리: 카드 — 키워드" 형식)`,
+    `(카드별 핵심 키워드. 한 줄에 "자리: 카드 — 키워드 2~3개" 형식)`,
     `===위치근거===`,
-    `(각 자리의 역할에 비추어 왜 그렇게 읽었는지 한 줄씩)`,
+    `(왜 그렇게 읽었는지 가장 중요한 자리 2~3개만 한 줄씩)`,
     `===카드관계===`,
-    `(카드끼리의 흐름·대비·충돌, 과정 카드와 결과 카드의 연결)`,
+    `(카드끼리의 흐름·대비·충돌을 한 문장)`,
     `===결론근거===`,
-    `(핵심결론이 어떤 자리·카드에서 나왔는지)`,
+    `(핵심결론이 어떤 자리·카드에서 나왔는지 한 문장)`,
     `===주의점===`,
-    `(이 해석을 쓸 때 조심할 점: 단정하면 안 되는 부분, 확인이 필요한 부분 등)`,
+    `(단정하면 안 되는 부분을 한 문장)`,
     ``,
     ...CALL_READING_RULES,
     ...CALL_QUESTION_RULES,
@@ -755,7 +774,7 @@ const CALL_REPLY_FORMAT = [
   `===다음질문===`,
   `(꼭 필요할 때만 질문 한 문장. 필요 없으면 "없음")`,
   `===참고메모===`,
-  `(상담사만 보는 메모 2~4줄: 이번 답과 관련된 카드, 기존 해석과 연결되는 부분, 수정하거나`,
+  `(상담사만 보는 메모 1~2줄: 이번 답과 관련된 카드, 기존 해석과 연결되는 부분, 수정하거나`,
   `판단을 유보해야 하는 부분. 입력 정보가 부족하면 그 한계를 분명히 적으세요.)`,
   `===해석수정===`,
   `(내담자의 실제 발언이 앞선 해석과 맞지 않을 때만, 어떤 해석을 어떻게 고치거나 유보하는지`,
@@ -795,14 +814,14 @@ const CALL_REPLY_FORMAT = [
   ...CALL_READING_RULES.slice(1),
 ].join("\n");
 
-export async function requestCallScript(session: CallSession): Promise<CallScript> {
+export async function requestCallScript(session: CallSession, onText?: CallOptions["onText"]): Promise<CallScript> {
   const spread = requireSpread(session.spreadId);
   const apiKey = requireApiKey();
   const cards = buildCallCardLines(session, spread);
   if (cards.length === 0) throw new Error("먼저 카드를 배치해주세요.");
 
   const prompt = buildCallScriptPrompt(session, session.spreadId, spread.name, cards);
-  const raw = await runToCompletion(apiKey, [{ role: "user", content: prompt }]);
+  const raw = await runToCompletion(apiKey, [{ role: "user", content: prompt }], { fast: true, onText });
   return parseCallScript(raw);
 }
 
@@ -863,7 +882,8 @@ export async function requestSpreadRecommendations(story: string): Promise<Sprea
     `이유: ...`,
   ].join("\n");
 
-  const picked = parseSpreadRecommendations(await runToCompletion(apiKey, [{ role: "user", content: prompt }]));
+  const raw = await runToCompletion(apiKey, [{ role: "user", content: prompt }], { fast: true });
+  const picked = parseSpreadRecommendations(raw);
   if (picked.length === 0) throw new Error("추천 결과를 읽지 못했어요. 다시 시도하거나 직접 골라주세요.");
   return picked;
 }
@@ -876,7 +896,11 @@ export interface CallTurnInput {
 }
 
 /** Suggests what the counselor says next, after the counselor logs the client's reaction. */
-export async function requestCallFollowUp(session: CallSession, input: CallTurnInput): Promise<CallReply> {
+export async function requestCallFollowUp(
+  session: CallSession,
+  input: CallTurnInput,
+  onText?: CallOptions["onText"],
+): Promise<CallReply> {
   if (input.tags.length === 0 && !input.remark.trim()) {
     throw new Error("내담자가 보낸 채팅을 붙여넣거나 반응 버튼을 골라주세요.");
   }
@@ -903,7 +927,7 @@ export async function requestCallFollowUp(session: CallSession, input: CallTurnI
     ].join("\n"),
   });
 
-  return parseCallReply(await runToCompletion(apiKey, messages));
+  return parseCallReply(await runToCompletion(apiKey, messages, { fast: true, onText }));
 }
 
 function followReadingFormat(kind: FollowReadingKind): string {
@@ -963,7 +987,11 @@ export type FollowReadingRequest = Pick<
  * Reads a follow-up: supplement cards or a whole new registered spread, always against the stored
  * follow-up question, with the initial reading and conversation as context.
  */
-export async function requestFollowReading(session: CallSession, flow: FollowReadingRequest): Promise<CallReply> {
+export async function requestFollowReading(
+  session: CallSession,
+  flow: FollowReadingRequest,
+  onText?: CallOptions["onText"],
+): Promise<CallReply> {
   const kind = flow.kind ?? "supplement";
   if (!flow.question.trim()) throw new Error("후속 질문을 입력해주세요.");
   let readingLines: string[];
@@ -1001,7 +1029,7 @@ export async function requestFollowReading(session: CallSession, flow: FollowRea
     content: [buildContextBlock(session), ``, ...readingLines, ``, followReadingFormat(kind)].join("\n"),
   });
 
-  const reply = parseCallReply(await runToCompletion(apiKey, messages));
+  const reply = parseCallReply(await runToCompletion(apiKey, messages, { fast: true, onText }));
   return {
     ...reply,
     cardProposed: false,
@@ -1045,5 +1073,5 @@ export async function requestCallClosing(session: CallSession): Promise<CallClos
     ].join("\n"),
   });
 
-  return parseCallClosing(await runToCompletion(apiKey, messages));
+  return parseCallClosing(await runToCompletion(apiKey, messages, { fast: true }));
 }

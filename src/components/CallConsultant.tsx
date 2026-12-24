@@ -8,6 +8,7 @@ import { CallReadingNav, CallFollowReadingView } from "./CallReadings";
 import { CallCardStrip } from "./CallCardStrip";
 import { CallInterpretation } from "./CallInterpretation";
 import { CallGuide } from "./CallGuide";
+import { StreamPreview } from "./StreamPreview";
 import { CallComposer } from "./CallComposer";
 import { CallFollowUp } from "./CallFollowUp";
 import { CallClosingPanel } from "./CallClosingPanel";
@@ -136,6 +137,8 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   const closingRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The reply being written for the initial or a follow-up reading. */
+  const [preview, setPreview] = useState("");
   const [saved, setSaved] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [apiKeyPresent, setApiKeyPresent] = useState(() => hasApiKey());
@@ -320,9 +323,10 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   async function handleGenerateScript() {
     setConfirmRegen(false);
     setLoading(true);
+    setPreview("");
     setError(null);
     try {
-      const result = await requestCallScript(buildSession());
+      const result = await requestCallScript(buildSession(), setPreview);
       setScript(result);
       setReactions([]);
       setExtraCards([]);
@@ -405,7 +409,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     scrollTo(followUpRef.current);
   }
 
-  async function handleAskReaction(input: CallTurnInput) {
+  async function handleAskReaction(input: CallTurnInput, onText: (textSoFar: string) => void) {
     // A remark sent while a proposal is pending answers it: a decline ends it, anything else moves past it.
     // (Clear acceptances never get here — the composer turns them into handleAcceptProposal.)
     const current = extraFlowRef.current;
@@ -417,6 +421,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     const reply = await requestCallFollowUp(
       { ...buildSession(), extraFlow: flow ?? undefined, extraCardLog: log },
       input,
+      onText,
     );
     const question = [...input.tags.map((t) => `[${t}]`), input.remark].filter(Boolean).join(" ");
     recordReply({ question, tags: input.tags, remark: input.remark, kind: "reaction" }, reply, { log, flow });
@@ -569,7 +574,8 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     extraBusyRef.current = true;
     commitFlow({ ...flow, status: "interpreting", error: undefined });
     try {
-      const reply = await requestFollowReading(buildSession(), flow);
+      setPreview("");
+      const reply = await requestFollowReading(buildSession(), flow, setPreview);
       const question = flow.question.trim();
       const reading: CallFollowReading = {
         id: newId("reading"),
@@ -801,6 +807,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
             onGenerate={handleGenerateScript}
             canGenerate={canGenerate}
             hint={generateHint}
+            preview={preview}
           />
           <div className="call-actions no-print">
             <button type="button" className="btn" onClick={handleSave}>
@@ -864,6 +871,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
               {extraFlow && (
                 <CallFollowFlow
                   flow={extraFlow}
+                  preview={preview}
                   usedCardIds={usedCardIds}
                   onEdit={editFlow}
                   onSelectSpread={handleSelectFollowSpread}
@@ -894,9 +902,10 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
           {loading && (
             <div className="call-loading" role="status">
               <span className="call-spinner" aria-hidden="true" />
-              <span>답변을 다시 만드는 중이에요… 보통 10~30초 걸려요.</span>
+              <span>답변을 다시 만드는 중이에요…</span>
             </div>
           )}
+          {loading && <StreamPreview text={preview} />}
           {!loading && error && (
             <div className="call-error" role="alert">
               <p>{error}</p>

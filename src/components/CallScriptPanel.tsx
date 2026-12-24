@@ -1,20 +1,27 @@
+import { StreamPreview } from "./StreamPreview";
+
 interface CallScriptPanelProps {
   loading: boolean;
   error: string | null;
   onGenerate: () => void;
   canGenerate: boolean;
   hint?: string;
+  /** The reply as written so far. */
+  preview?: string;
 }
 
 /** Shown before a script exists: the generate button, a loading state, and retry on failure. */
-export function CallScriptPanel({ loading, error, onGenerate, canGenerate, hint }: CallScriptPanelProps) {
+export function CallScriptPanel({ loading, error, onGenerate, canGenerate, hint, preview = "" }: CallScriptPanelProps) {
   return (
     <div className="call-script-panel">
       {loading ? (
-        <div className="call-loading" role="status">
-          <span className="call-spinner" aria-hidden="true" />
-          <span>채팅 답변을 만드는 중이에요… 보통 10~30초 걸려요.</span>
-        </div>
+        <>
+          <div className="call-loading" role="status">
+            <span className="call-spinner" aria-hidden="true" />
+            <span>채팅 답변을 쓰는 중이에요… 완성된 메시지부터 복사할 수 있어요.</span>
+          </div>
+          <StreamPreview text={preview} />
+        </>
       ) : (
         <button
           type="button"

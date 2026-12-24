@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { REACTION_TAGS, classifyProposalAnswer } from "../lib/callText";
 import type { CallTurnInput } from "../lib/ai";
+import { StreamPreview } from "./StreamPreview";
 
 interface CallComposerProps {
-  onGenerate: (input: CallTurnInput) => Promise<void>;
+  onGenerate: (input: CallTurnInput, onText: (textSoFar: string) => void) => Promise<void>;
   disabled?: boolean;
   /** An extra-card proposal is waiting for the client's answer. */
   proposalPending?: boolean;
@@ -19,6 +20,7 @@ export function CallComposer({ onGenerate, disabled, proposalPending, onAcceptPr
   const [error, setError] = useState<string | null>(null);
   /** Shown when a bare "네" might or might not answer the card proposal. */
   const [askIfAnswer, setAskIfAnswer] = useState(false);
+  const [preview, setPreview] = useState("");
 
   const canSend = (tags.length > 0 || remark.trim().length > 0) && !pending && !disabled;
 
@@ -51,9 +53,10 @@ export function CallComposer({ onGenerate, disabled, proposalPending, onAcceptPr
     if (!canSend) return;
     setAskIfAnswer(false);
     setPending(true);
+    setPreview("");
     setError(null);
     try {
-      await onGenerate({ tags, remark: remark.trim() });
+      await onGenerate({ tags, remark: remark.trim() }, setPreview);
       clearInput();
     } catch (e) {
       setError(e instanceof Error ? e.message : "답장 생성 중 오류가 발생했어요.");
@@ -120,10 +123,13 @@ export function CallComposer({ onGenerate, disabled, proposalPending, onAcceptPr
       )}
 
       {pending && (
-        <div className="call-loading" role="status">
-          <span className="call-spinner" aria-hidden="true" />
-          <span>보통 5~20초 걸려요. 입력한 내용은 그대로 남아 있어요.</span>
-        </div>
+        <>
+          <div className="call-loading" role="status">
+            <span className="call-spinner" aria-hidden="true" />
+            <span>답장을 쓰는 중이에요… 입력한 내용은 그대로 남아 있어요.</span>
+          </div>
+          <StreamPreview text={preview} />
+        </>
       )}
       {error && (
         <div className="call-error" role="alert">

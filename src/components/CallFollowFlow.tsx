@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CardPickerPanel } from "./CardPickerPanel";
 import { SpreadBoard } from "./SpreadBoard";
 import { SpreadPicker } from "./SpreadPicker";
+import { StreamPreview } from "./StreamPreview";
 import { CARDS_BY_ID } from "../data/cards";
 import { CHAT_SPREADS, CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
 import type { ExtraCardFlow, FollowReadingKind } from "../lib/types";
@@ -9,6 +10,8 @@ import { flowMissingSlots } from "../lib/followReading";
 
 interface CallFollowFlowProps {
   flow: ExtraCardFlow;
+  /** The reading as written so far, while interpreting. */
+  preview: string;
   /** Cards already on the table (spread + earlier supplements), greyed out for supplement picks. */
   usedCardIds: Set<string>;
   onEdit: (patch: Partial<Pick<ExtraCardFlow, "question" | "count" | "kind">>) => void;
@@ -53,6 +56,7 @@ function statusText(flow: ExtraCardFlow): string {
  */
 export function CallFollowFlow({
   flow,
+  preview,
   usedCardIds,
   onEdit,
   onSelectSpread,
@@ -208,10 +212,13 @@ export function CallFollowFlow({
           )}
 
           {busy && (
-            <div className="call-loading" role="status">
-              <span className="call-spinner" aria-hidden="true" />
-              <span>후속 질문에 맞춰 해석하는 중이에요… 보통 10~30초 걸려요.</span>
-            </div>
+            <>
+              <div className="call-loading" role="status">
+                <span className="call-spinner" aria-hidden="true" />
+                <span>후속 질문에 맞춰 해석하는 중이에요…</span>
+              </div>
+              <StreamPreview text={preview} />
+            </>
           )}
 
           {flow.error && !busy && (
