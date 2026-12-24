@@ -8,7 +8,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: "autoUpdate",
+      // "prompt": a new version waits until the user taps reload (see UpdateNotice).
+      registerType: "prompt",
       includeAssets: ["favicon.svg"],
       manifest: {
         name: "타로 리딩",
