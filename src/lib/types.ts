@@ -62,7 +62,7 @@ export interface CallNotes {
 export type CallNext = "continue" | "extra-card" | "close";
 
 /** A follow-up reading either supplements the existing reading with 1~2 cards or lays out a new spread. */
-export type FollowReadingKind = "supplement" | "spread";
+export type FollowReadingKind = "supplement" | "spread" | "color";
 
 export interface ExtraCardSuggestion {
   purpose: string;
@@ -98,6 +98,8 @@ export interface ExtraCardFlow {
   spread: string;
   /** Supplement cards picked so far, in order. Kept across cancel, API errors and reloads. */
   cardIds: string[];
+  /** Color-tarot mode: the colors drawn (see data/colorTarot). */
+  colorIds?: string[];
   /** New-spread mode: the chosen registered spread and its positionId -> cardId. */
   spreadId?: string;
   placements?: Record<string, string>;
@@ -158,6 +160,8 @@ export interface CallFollowReading {
   placements?: Record<string, string>;
   /** Supplement: cards drawn, in order. */
   cardIds?: string[];
+  /** Color tarot: colors drawn, in order. */
+  colorIds?: string[];
   result: FollowReadingResult;
   createdAt: string;
 }

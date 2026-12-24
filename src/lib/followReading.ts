@@ -9,11 +9,13 @@ export function flowMissingSlots(flow: ExtraCardFlow): number {
     const placements = flow.placements ?? {};
     return spread.positions.filter((p) => !p.optional && !placements[p.id]).length;
   }
-  return Math.max(0, flow.count - flow.cardIds.length);
+  const picked = flow.kind === "color" ? (flow.colorIds?.length ?? 0) : flow.cardIds.length;
+  return Math.max(0, flow.count - picked);
 }
 
 export function flowHasCards(flow: ExtraCardFlow): boolean {
-  return flow.kind === "spread" ? Object.keys(flow.placements ?? {}).length > 0 : flow.cardIds.length > 0;
+  if (flow.kind === "spread") return Object.keys(flow.placements ?? {}).length > 0;
+  return flow.kind === "color" ? (flow.colorIds?.length ?? 0) > 0 : flow.cardIds.length > 0;
 }
 
 /** The resting status after an edit: an untouched proposal stays proposed, otherwise selected once complete. */

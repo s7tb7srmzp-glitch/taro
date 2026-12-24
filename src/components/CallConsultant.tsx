@@ -448,6 +448,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     const flow = extraFlowRef.current;
     if (!flow || extraBusyRef.current || flow.status === "selecting" || flow.status === "interpreting") return;
     const next: ExtraCardFlow = { ...flow, ...patch, error: undefined };
+    if (next.colorIds && next.colorIds.length > next.count) next.colorIds = next.colorIds.slice(0, next.count);
     commitFlow({ ...next, status: settledStatus(next) });
     setSaved(false);
   }
@@ -482,6 +483,17 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     if (!flow || flow.spreadId === id) return;
     // Positions belong to one spread, so cards placed on another spread can't carry over.
     editFlow({ spreadId: id, placements: {} });
+  }
+
+  /** Tapping a picked color removes it; tapping another when full replaces the last one. */
+  function handleToggleColor(colorId: string) {
+    const flow = extraFlowRef.current;
+    if (!flow || flow.kind !== "color") return;
+    const picked = flow.colorIds ?? [];
+    const colorIds = picked.includes(colorId)
+      ? picked.filter((id) => id !== colorId)
+      : [...picked.slice(0, flow.count - 1), colorId];
+    editFlow({ colorIds, acceptedBy: flow.acceptedBy ?? (flow.source === "ai" ? "button" : undefined) });
   }
 
   /** Opening the picker counts as accepting an AI proposal by button. */
@@ -569,7 +581,8 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   }
 
   async function interpretExtra(flow: ExtraCardFlow) {
-    if (extraBusyRef.current || !flow.kind || !flow.question.trim() || flowMissingSlots(flow) > 0) return;
+    if (extraBusyRef.current || !flow.kind || !flow.question.trim()) return;
+    if (flow.kind === "color" ? !flow.colorIds?.length : flowMissingSlots(flow) > 0) return;
     if (flow.kind === "supplement" && flow.cardIds.length === 0) return;
     extraBusyRef.current = true;
     commitFlow({ ...flow, status: "interpreting", error: undefined });
@@ -585,7 +598,9 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
         purpose: flow.purpose || undefined,
         ...(flow.kind === "spread"
           ? { spreadId: flow.spreadId, placements: { ...(flow.placements ?? {}) } }
-          : { cardIds: [...flow.cardIds] }),
+          : flow.kind === "color"
+            ? { colorIds: [...(flow.colorIds ?? [])] }
+            : { cardIds: [...flow.cardIds] }),
         result: {
           conclusion: reply.extraReading?.directAnswer ?? "",
           cards: reply.extraReading?.cards ?? "",
@@ -875,6 +890,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
                   usedCardIds={usedCardIds}
                   onEdit={editFlow}
                   onSelectSpread={handleSelectFollowSpread}
+                  onToggleColor={handleToggleColor}
                   onPickStart={handleExtraPickStart}
                   onSlotClick={handleFollowSlotClick}
                   onPick={handleExtraPick}

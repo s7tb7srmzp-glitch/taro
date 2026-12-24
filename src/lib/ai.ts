@@ -14,6 +14,7 @@ import type {
 import { SPREADS_BY_ID } from "../data/spreads";
 import { CHAT_SPREADS, CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
 import { CARDS_BY_ID } from "../data/cards";
+import { COLOR_CARDS_BY_ID } from "../data/colorTarot";
 import { getApiKey } from "./settings";
 import { readTextStream } from "./sse";
 
@@ -618,6 +619,25 @@ function cardNames(ids: string[]): string {
   return ids.map((id) => CARDS_BY_ID[id]?.nameKo ?? id).join(", ");
 }
 
+function colorNames(ids: string[]): string {
+  return ids.map((id) => COLOR_CARDS_BY_ID[id]?.name ?? id).join(", ");
+}
+
+/** The deck's own meanings for each drawn color, so the reading follows the counselor's material. */
+function colorCardLines(ids: string[]): string[] {
+  return ids.flatMap((id, i) => {
+    const c = COLOR_CARDS_BY_ID[id];
+    if (!c) return [];
+    return [
+      `색 ${i + 1}: ${c.name} (${c.nameEn})`,
+      `  핵심 키워드: ${c.keywords}`,
+      `  색상의 의미: ${c.meaning}`,
+      `  연애: ${c.love} / 금전: ${c.money} / 직업: ${c.job} / 건강: ${c.health} / 사업: ${c.business}`,
+      `  상담 질문 예: ${c.question}`,
+    ];
+  });
+}
+
 /** One-line description of a follow-up reading: its type, spread and cards, with position labels. */
 function describeFollowReading(reading: NonNullable<CallSession["followReadings"]>[number]): string {
   if (reading.kind === "spread" && reading.spreadId) {
@@ -626,6 +646,9 @@ function describeFollowReading(reading: NonNullable<CallSession["followReadings"
     return `[후속 리딩 ${reading.order} · 새 스프레드: ${spread?.name ?? reading.spreadId}] 질문: ${reading.question} / 카드: ${cards
       .map((c) => `${c.position}=${c.card}`)
       .join(", ")}`;
+  }
+  if (reading.kind === "color") {
+    return `[후속 리딩 ${reading.order} · 컬러타로] 질문: ${reading.question} / 뽑은 색: ${colorNames(reading.colorIds ?? [])}`;
   }
   return `[후속 리딩 ${reading.order} · 보충 카드] 질문: ${reading.question} / 뽑은 카드: ${cardNames(reading.cardIds ?? [])}`;
 }
@@ -959,7 +982,9 @@ function followReadingFormat(kind: FollowReadingKind): string {
     `===핵심결론===`,
     `(채팅으로 먼저 보낼 메시지: 후속 질문에 대한 결론 2~3문장. 첫 문장에서 직접 답하고, 가능성으로)`,
     `===카드해석===`,
-    kind === "spread"
+    kind === "color"
+      ? `(채팅 메시지들. 색마다 문단 하나, 문단 사이 빈 줄. 첫 줄 "컬러타로 · 색 이름", 다음 줄부터 2~3문장)`
+      : kind === "spread"
       ? `(채팅 메시지들. 자리마다(8장 이상이면 묶어서) 문단 하나, 문단 사이 빈 줄. 첫 줄 "자리 · 카드", 다음 줄부터 2~3문장)`
       : `(채팅 메시지들. 보충 카드마다 문단 하나, 문단 사이 빈 줄. 후속 질문에 비추어 직접 해석)`,
     `===기존카드관계===`,
@@ -983,7 +1008,15 @@ function followReadingFormat(kind: FollowReadingKind): string {
     ``,
     `원칙:`,
     `- 반드시 위 "후속 질문"에 먼저 답하세요. 질문을 바꾸거나 넓히지 마세요.`,
-    ...(kind === "spread"
+    ...(kind === "color"
+      ? [
+          `- 아래에 적힌 색의 뜻(상담사의 컬러타로 자료)을 기준으로 읽고, 일반적인 색채 상식으로 바꾸지 마세요.`,
+          `- 후속 질문의 분야(연애·금전·직업·건강·사업)에 해당하는 뜻을 우선하고, 관계없는 분야는 끌어오지 마세요.`,
+          `- 자료의 "바람기", "불륜", "임신", "큰 병" 같은 강한 표현은 사람에 대한 사실처럼 말하지 말고,`,
+          `  꼭 필요할 때만 조심해서 살필 점으로 부드럽게 다루세요. 건강은 진단처럼 말하지 마세요.`,
+          `- 색은 마음의 결과 온도를 보는 보충 자료입니다. 마음의 크기를 수치처럼 단정하지 마세요.`,
+        ]
+      : kind === "spread"
       ? [
           `- 이번 스프레드의 자리 의미와 비중만 적용하세요. 최초 스프레드나 이전 후속 리딩의 자리 의미·`,
           `  비중을 섞지 마세요. 이전 리딩의 카드 해석은 참고만 하세요.`,
@@ -1002,7 +1035,7 @@ function followReadingFormat(kind: FollowReadingKind): string {
 
 export type FollowReadingRequest = Pick<
   ExtraCardFlow,
-  "kind" | "question" | "purpose" | "cardIds" | "spreadId" | "placements"
+  "kind" | "question" | "purpose" | "cardIds" | "colorIds" | "spreadId" | "placements"
 >;
 
 /**
@@ -1031,6 +1064,16 @@ export async function requestFollowReading(
       `이번 스프레드의 자리와 카드 (자리: 카드, 이 자리 의미와 비중으로만 읽으세요):`,
       formatCardLines(spreadCardLines(next, placements)),
       ...(CALL_SPREAD_GUIDANCE[next.id] ? [``, ...CALL_SPREAD_GUIDANCE[next.id]] : []),
+    ];
+  } else if (kind === "color") {
+    const colorIds = flow.colorIds ?? [];
+    if (colorIds.length === 0) throw new Error("색을 먼저 골라주세요.");
+    readingLines = [
+      `[후속 리딩 — 컬러타로]`,
+      `후속 질문: ${flow.question.trim()}`,
+      `목적: ${flow.purpose?.trim() || "(상담사가 따로 적지 않음)"}`,
+      `뽑은 색 (타로 카드가 아니라 컬러타로 카드입니다):`,
+      ...colorCardLines(colorIds),
     ];
   } else {
     if (flow.cardIds.length === 0) throw new Error("보충 카드를 먼저 선택해주세요.");

@@ -1,5 +1,6 @@
 import type { CallFollowReading } from "../lib/types";
 import { CARDS_BY_ID } from "../data/cards";
+import { COLOR_CARDS_BY_ID } from "../data/colorTarot";
 import { CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
 import { ChatMessages, CopyButton } from "./ChatMessages";
 import { CallCardStrip } from "./CallCardStrip";
@@ -8,6 +9,9 @@ import { CardFace } from "./CardFace";
 export function readingTypeLabel(reading: CallFollowReading): string {
   if (reading.kind === "spread") {
     return `새 스프레드 · ${(reading.spreadId && CHAT_SPREADS_BY_ID[reading.spreadId]?.name) || reading.spreadId}`;
+  }
+  if (reading.kind === "color") {
+    return `컬러타로 · ${(reading.colorIds ?? []).map((id) => COLOR_CARDS_BY_ID[id]?.name ?? id).join(", ")}`;
   }
   return `보충 카드 ${reading.cardIds?.length ?? 0}장`;
 }
@@ -54,7 +58,19 @@ export function CallFollowReadingView({ reading }: { reading: CallFollowReading 
       </p>
       <p className="call-follow-reading__question">Q. {reading.question}</p>
 
-      {spread ? (
+      {reading.kind === "color" ? (
+        <ul className="color-grid color-grid--result">
+          {(reading.colorIds ?? []).map((id) => {
+            const color = COLOR_CARDS_BY_ID[id];
+            return (
+              <li key={id} className="color-grid__item">
+                <span className="color-grid__swatch" style={{ background: color?.swatch }} />
+                <span className="color-grid__name">{color?.name ?? id}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : spread ? (
         <CallCardStrip spread={spread} placements={reading.placements ?? {}} extraCards={[]} title="후속 배열" />
       ) : (
         <ul className="call-card-strip__list call-follow-reading__cards">

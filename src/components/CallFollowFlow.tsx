@@ -3,6 +3,7 @@ import { CardPickerPanel } from "./CardPickerPanel";
 import { SpreadBoard } from "./SpreadBoard";
 import { SpreadPicker } from "./SpreadPicker";
 import { StreamPreview } from "./StreamPreview";
+import { ColorPicker } from "./ColorPicker";
 import { CARDS_BY_ID } from "../data/cards";
 import { CHAT_SPREADS, CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
 import type { ExtraCardFlow, FollowReadingKind } from "../lib/types";
@@ -16,6 +17,7 @@ interface CallFollowFlowProps {
   usedCardIds: Set<string>;
   onEdit: (patch: Partial<Pick<ExtraCardFlow, "question" | "count" | "kind">>) => void;
   onSelectSpread: (spreadId: string) => void;
+  onToggleColor: (colorId: string) => void;
   /** Supplement: start (or resume) picking cards. */
   onPickStart: () => void;
   /** New spread: open the picker for one position. */
@@ -32,6 +34,7 @@ interface CallFollowFlowProps {
 const KIND_TEXT: Record<FollowReadingKind, { title: string; desc: string }> = {
   supplement: { title: "보충 카드", desc: "기존 리딩의 특정 부분을 1~2장으로 보완" },
   spread: { title: "새 스프레드", desc: "새 질문에 맞춰 등록된 배열을 새로 펼치기" },
+  color: { title: "컬러타로", desc: "21색으로 마음의 결을 보충해서 보기" },
 };
 
 function statusText(flow: ExtraCardFlow): string {
@@ -40,11 +43,12 @@ function statusText(flow: ExtraCardFlow): string {
     case "proposed":
       return "AI가 후속 리딩을 제안했어요. 내담자가 원하면 진행해주세요.";
     case "accepted":
+      if (flow.kind === "color") return "질문을 확인하고 뽑은 색을 눌러주세요.";
       return flow.kind === "spread" ? "질문을 확인하고 스프레드를 골라 카드를 놓아주세요." : "질문을 확인하고 카드를 뽑아주세요.";
     case "selecting":
       return "카드를 고르는 중이에요.";
     case "selected":
-      return "카드를 다 골랐어요. 이 질문으로 해석해요.";
+      return flow.kind === "color" ? "색을 골랐어요. 이 질문으로 해석해요." : "카드를 다 골랐어요. 이 질문으로 해석해요.";
     case "interpreting":
       return "후속 리딩을 해석하는 중이에요…";
   }
@@ -60,6 +64,7 @@ export function CallFollowFlow({
   usedCardIds,
   onEdit,
   onSelectSpread,
+  onToggleColor,
   onPickStart,
   onSlotClick,
   onPick,
@@ -119,7 +124,13 @@ export function CallFollowFlow({
         <>
           {/* 2. question */}
           <label className="call-extra-flow__field">
-            <span>{flow.kind === "spread" ? "새 스프레드로 볼 후속 질문" : "보충 카드를 뽑는 목적이나 질문"}</span>
+            <span>
+              {flow.kind === "spread"
+                ? "새 스프레드로 볼 후속 질문"
+                : flow.kind === "color"
+                  ? "컬러타로로 확인할 질문"
+                  : "보충 카드를 뽑는 목적이나 질문"}
+            </span>
             {locked ? (
               <p className="call-extra-flow__question-text">{flow.question}</p>
             ) : (
@@ -135,7 +146,15 @@ export function CallFollowFlow({
           {flow.purpose && <p className="call-extra-flow__purpose">목적 · {flow.purpose}</p>}
 
           {/* 3. count / spread */}
-          {flow.kind === "supplement" ? (
+          {flow.kind === "color" ? (
+            <ColorPicker
+              count={flow.count}
+              selected={flow.colorIds ?? []}
+              locked={locked}
+              onCount={(count) => onEdit({ count })}
+              onToggle={onToggleColor}
+            />
+          ) : flow.kind === "supplement" ? (
             <div className="call-extra-flow__count">
               <span>카드 수</span>
               {!locked && picked === 0 ? (
@@ -248,6 +267,16 @@ export function CallFollowFlow({
               {flow.error ? "다시 해석하기" : remaining > 0 ? "뽑은 카드로 해석" : "해석하기"}
             </button>
           )}
+          {flow.kind === "color" && (
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={onInterpret}
+              disabled={!hasQuestion || (flow.colorIds?.length ?? 0) === 0 || locked}
+            >
+              {flow.error ? "다시 해석하기" : "해석 생성"}
+            </button>
+          )}
           {flow.kind === "spread" && spread && (
             <button
               type="button"
@@ -263,7 +292,7 @@ export function CallFollowFlow({
           </button>
         </div>
       )}
-      {flow.kind && !hasQuestion && !busy && <p className="call-extra-flow__hint">질문을 적어야 카드를 고를 수 있어요.</p>}
+      {flow.kind && !hasQuestion && !busy && <p className="call-extra-flow__hint">질문을 적어야 해석할 수 있어요.</p>}
 
       {flow.status === "selecting" && flow.kind === "supplement" && (
         <CardPickerPanel
