@@ -233,7 +233,7 @@ const REPLY_LABELS = [
   "답변",
   "근거",
 ] as const;
-const CLOSING_LABELS = ["질문요약", "핵심흐름", "확인된정보", "현실고려", "마무리멘트"] as const;
+const CLOSING_LABELS = ["공감", "핵심흐름", "한마디", "돌봄", "인사", "후기"] as const;
 
 /** How many recent live turns are replayed verbatim; older ones are folded into a short summary. */
 const RECENT_TURNS = 6;
@@ -598,16 +598,19 @@ export function parseCallReply(raw: string): CallReply {
 export function parseCallClosing(raw: string): CallClosing {
   const s = parseSections(raw, CLOSING_LABELS);
   const clean = (t: string | undefined) => (isNone(t) ? "" : t!.trim());
+  const createdAt = new Date().toISOString();
   if (!s) {
-    return { questionSummary: "", flow: "", confirmed: "", considerations: "", closingLine: raw.trim(), createdAt: new Date().toISOString() };
+    return { questionSummary: "", flow: "", confirmed: "", considerations: "", closingLine: raw.trim(), createdAt };
   }
   return {
-    questionSummary: clean(s["질문요약"]),
+    questionSummary: clean(s["공감"]),
     flow: clean(s["핵심흐름"]),
-    confirmed: clean(s["확인된정보"]),
-    considerations: clean(s["현실고려"]),
-    closingLine: clean(s["마무리멘트"]),
-    createdAt: new Date().toISOString(),
+    confirmed: "",
+    considerations: clean(s["돌봄"]),
+    closingLine: clean(s["인사"]),
+    punchline: clean(s["한마디"]),
+    review: clean(s["후기"]),
+    createdAt,
   };
 }
 
@@ -1117,23 +1120,31 @@ export async function requestCallClosing(session: CallSession): Promise<CallClos
       ``,
       `[상담 마무리]`,
       `상담사가 채팅 상담을 마무리하려고 해요. 지금까지의 상담 내용만으로 마무리 메시지를 써주세요.`,
-      `아래 다섯 부분을 순서대로 이어 붙이면 채팅 메시지 하나가 되도록, 전체를 공백 포함`,
-      `200~300자로 맞춰주세요. 각 부분은 한 문장, 마무리멘트만 1~2문장입니다.`,
+      `"후기"를 뺀 다섯 부분을 순서대로 이어 붙이면 채팅 메시지 하나가 되도록, 전체를 공백`,
+      `포함 220~320자로 맞춰주세요. 각 부분은 한두 문장입니다. 내담자를 닉네임으로 불러도 좋아요.`,
       ``,
-      `===질문요약===`,
-      `(내담자의 최초 질문을 한 문장으로)`,
+      `===공감===`,
+      `(내담자의 상황을 따뜻하게 받아주는 첫 문장. 질문을 요약하듯 나열하지 마세요.)`,
       `===핵심흐름===`,
-      `(카드에서 나타난 핵심 흐름 한 문장)`,
-      `===확인된정보===`,
-      `(상담 중 내담자가 실제로 말해 확인된 중요한 정보 한 문장. 없으면 "없음")`,
-      `===현실고려===`,
-      `(현실적으로 고려할 점 한 문장)`,
-      `===마무리멘트===`,
-      `(자연스러운 마무리 인사 1~2문장)`,
+      `(카드에서 나타난 핵심 흐름. 가능성으로 표현)`,
+      `===한마디===`,
+      `(오래 기억에 남을 한 문장. 이번 카드 흐름을 쉬운 비유나 대구로 압축하세요. 예: "지금은`,
+      `문을 두드릴 때가 아니라, 문이 열릴 틈을 만들 때예요." 예문을 그대로 쓰지 말고, 결과를`,
+      `약속하거나 뻔한 격언을 쓰지 마세요.)`,
+      `===돌봄===`,
+      `(내담자 자신을 챙기도록 건네는 다정한 말)`,
+      `===인사===`,
+      `(짧은 감사 인사)`,
+      `===후기===`,
+      `(조심스러운 후기 부탁 1~2문장. 상담이 힘이 되었다면, 편할 때, 부담 갖지 않아도 된다는`,
+      `느낌으로. 별점이나 대가, 좋은 후기를 요구하지 마세요.)`,
       ``,
       `마무리 원칙:`,
       `- 마무리 단계에서 새로운 해석이나 근거 없는 예측을 추가하지 마세요.`,
-      `- 카드가 보여준 가능성과 내담자가 실제로 말한 사실을 섞지 마세요.`,
+      `- 내담자가 털어놓은 건강·수면·심리 상태를 "~라고 말씀해주셨어요"처럼 되풀이하지 마세요.`,
+      `- "전문가의 도움을 받아보세요" 같은 교과서적인 권유를 넣지 마세요. 단, 내담자가 스스로를`,
+      `  해치겠다는 등 위험 신호를 말했다면 예외로, "돌봄"에서 도움받을 곳(자살예방 상담전화 109)을`,
+      `  부드럽게 알려주세요.`,
       `- 채팅창에 그대로 보낼 수 있는 해요체 존댓말로 쓰고, 마크다운은 쓰지 마세요.`,
     ].join("\n"),
   });

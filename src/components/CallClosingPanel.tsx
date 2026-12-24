@@ -8,19 +8,22 @@ interface CallClosingPanelProps {
   onGenerate: () => void;
 }
 
-const PARTS: { key: keyof Omit<CallClosing, "createdAt">; label: string }[] = [
-  { key: "questionSummary", label: "질문 요약" },
+type PartKey = "questionSummary" | "flow" | "confirmed" | "punchline" | "considerations" | "closingLine";
+
+const PARTS: { key: PartKey; label: string }[] = [
+  { key: "questionSummary", label: "공감" },
   { key: "flow", label: "카드 흐름" },
   { key: "confirmed", label: "확인된 정보" },
-  { key: "considerations", label: "현실 고려" },
-  { key: "closingLine", label: "마무리 멘트" },
+  { key: "punchline", label: "핵심 한마디" },
+  { key: "considerations", label: "응원" },
+  { key: "closingLine", label: "인사" },
 ];
 
-/** The wrap-up, sent to the chat as one message. */
+/** The wrap-up, sent to the chat as one message; the review request is sent on its own. */
 export function CallClosingPanel({ closing, loading, error, onGenerate }: CallClosingPanelProps) {
   if (!closing && !loading && !error) return null;
   const parts = closing ? PARTS.filter((p) => closing[p.key]) : [];
-  const message = closing ? parts.map((p) => closing[p.key]).join("\n") : "";
+  const message = closing ? parts.map((p) => closing[p.key]).join("\n\n") : "";
 
   return (
     <section className="call-closing">
@@ -39,12 +42,20 @@ export function CallClosingPanel({ closing, loading, error, onGenerate }: CallCl
       {closing && (
         <ol className="call-closing__parts">
           {parts.map((p) => (
-            <li key={p.key}>
+            <li key={p.key} className={p.key === "punchline" ? "call-closing__punchline" : undefined}>
               <span className="call-closing__label">{p.label}</span>
               <span>{closing[p.key]}</span>
             </li>
           ))}
         </ol>
+      )}
+
+      {closing?.review && (
+        <div className="call-closing__review">
+          <span className="call-closing__label">후기 부탁 (따로 보내세요)</span>
+          <p>{closing.review}</p>
+          <CopyButton text={closing.review} label="후기 메시지 복사" />
+        </div>
       )}
 
       {error && !loading && (

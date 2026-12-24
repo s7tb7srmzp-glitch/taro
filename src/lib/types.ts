@@ -168,11 +168,17 @@ export interface CallFollowReading {
 
 /** The 20~30 second wrap-up generated when the counselor ends the call. */
 export interface CallClosing {
+  /** Opening line. Older saves hold a summary of the question here. */
   questionSummary: string;
   flow: string;
   confirmed: string;
+  /** A word of care. Older saves hold practical points to consider here. */
   considerations: string;
   closingLine: string;
+  /** The one memorable line. Absent on wrap-ups saved before this existed. */
+  punchline?: string;
+  /** A gentle request for a review, sent as its own message. */
+  review?: string;
   createdAt: string;
 }
 

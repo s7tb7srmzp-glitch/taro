@@ -1693,6 +1693,23 @@ button.color-grid__item {
   line-height: 1.6;
 }
 
+.call-closing__punchline span:last-child {
+  font-weight: 700;
+}
+
+.call-closing__review {
+  border-top: 1px dashed rgba(244, 233, 216, 0.25);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.call-closing__review p {
+  margin: 0;
+  line-height: 1.6;
+}
+
 .call-closing__label {
   font-size: 0.72rem;
   opacity: 0.6;
