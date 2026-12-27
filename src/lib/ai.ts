@@ -20,6 +20,7 @@ import { getApiKey } from "./settings";
 import { analyzeCardMix, cardMixPromptLines } from "./cardMix";
 import { readTextStream } from "./sse";
 import { LOVE_STATUS_JUDGMENT, loveStatusRules } from "./loveStatus";
+import { yearAnswerRules } from "./yearAnswer";
 import { isYearSpread, targetYear, withoutThisYear } from "./year";
 
 const ANTHROPIC_MODEL = "claude-sonnet-5";
@@ -434,6 +435,15 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     cardLines,
     ``,
     ...(guidance ? [...guidance, ``] : []),
+    ...(spread && isYearSpread(spreadId)
+      ? [
+          ...yearAnswerRules(spread, session.placements),
+          `- 핵심결론에서 공감 한 문장 다음에 바로 이 답을 달 이름과 함께 말하세요. 원소 이야기는 그 뒤에 한 문장만.`,
+          `- 상세설명의 맨 앞, 총운보다 먼저 "질문에 대한 답" 문단(첫 줄은 "질문에 대한 답", 다음 줄부터 4~6문장)을`,
+          `  쓰세요. "종합"과 "조언"의 달도 이 답과 똑같아야 합니다.`,
+          ``,
+        ]
+      : []),
     ...(mix ? [...cardMixPromptLines(mix), ``] : []),
     `다음 형식을 정확히 지켜서, 구분자 줄을 그대로 포함해 작성해주세요 (구분자 앞뒤에 다른`,
     `글자를 붙이지 마세요):`,
@@ -998,7 +1008,11 @@ export async function requestCallScript(session: CallSession, onText?: CallOptio
   if (cards.length === 0) throw new Error("먼저 카드를 배치해주세요.");
 
   const prompt = buildCallScriptPrompt(session, session.spreadId, spread.name, cards);
-  const clean = (text: string) => (isYearSpread(session.spreadId) ? withoutThisYear(text, session.session) : text);
+  const name = session.session.querentName.trim();
+  const clean = (text: string) => {
+    const named = name ? text.replace(/내담자님/g, `${name}님`) : text;
+    return isYearSpread(session.spreadId) ? withoutThisYear(named, session.session) : named;
+  };
   const raw = await runToCompletion(apiKey, [{ role: "user", content: prompt }], {
     fast: true,
     onText: onText && ((soFar) => onText(clean(soFar))),

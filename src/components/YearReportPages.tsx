@@ -29,7 +29,7 @@ function Page({ name, kind, children }: { name: string; kind: string; children: 
   );
 }
 
-/** The 18 fixed pages of a year report: one page of paper each, on screen and in the PDF. */
+/** The fixed pages of a year report: 18, and one more when it answers the client's own question. */
 export function YearReportPages({
   session,
   spreadId,
@@ -42,7 +42,7 @@ export function YearReportPages({
   const rootRef = useRef<HTMLElement>(null);
   const lastOverflow = useRef("");
   const name = session.querentName.trim();
-  const { year } = report;
+  const { year, answer } = report;
   const title = report.title ?? reportTitle(spreadId, year);
   const to = report.to ?? (name ? `${name}님께` : "당신께");
   const letter =
@@ -137,6 +137,30 @@ export function YearReportPages({
         </p>
         <Crescent className="yr-mark" />
       </Page>
+
+      {answer && (
+        <Page name="질문에 대한 답" kind="answer">
+          <p className="yr-kicker">가장 궁금했던 것</p>
+          <h2 {...edit(answer.line, (line) => ({ answer: { ...answer, line } }))}>{answer.line}</h2>
+          {answer.months.length > 0 && (
+            <ul className="yr-answer__months">
+              {answer.months.map((month) => (
+                <li key={month}>
+                  <img src={monthCards[month - 1].imagePath} alt="" />
+                  <p>
+                    <span>{month}월</span> {cardName(monthCards[month - 1])}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="yr-paper">
+            <p className="yr-body" {...edit(answer.body, (body) => ({ answer: { ...answer, body } }))}>
+              {answer.body}
+            </p>
+          </div>
+        </Page>
+      )}
 
       {report.months.map((month, i) => (
         <Page key={i} name={`${i + 1}월`} kind="reading yr-page--month">

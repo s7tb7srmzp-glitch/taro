@@ -1,6 +1,8 @@
 /** Where the client stands in love, as told in their story. It changes what every card can mean. */
 export interface LoveStatus {
   name: string;
+  /** What the reading has to settle for this client. */
+  asks: string;
   /** How to recognise it in a story. */
   told: string;
   /** What the cards are about for this client. */
@@ -14,6 +16,7 @@ export interface LoveStatus {
 export const LOVE_STATUSES: LoveStatus[] = [
   {
     name: "솔로",
+    asks: "인연이 들어오기 쉬운 달과 내가 나서기 좋은 달, 기다리는 쪽과 나서는 쪽 중 어느 쪽이 맞는지",
     told: "만나는 사람도 마음을 주고받는 사람도 없음. 이혼이나 사별 뒤 혼자인 경우도 포함",
     about: "새로 들어오는 인연, 사람을 만나는 자리, 마음을 여는 정도, 혼자 지내는 시간의 만족",
     never: "이미 상대가 있는 것처럼 쓰기",
@@ -21,6 +24,7 @@ export const LOVE_STATUSES: LoveStatus[] = [
   },
   {
     name: "썸",
+    asks: "상대가 먼저 고백해 올 흐름인지 내가 먼저 말하는 흐름인지, 말하기 가장 좋은 달과 피할 달, 어떻게 말을 꺼내면 좋은지",
     told: "호감을 주고받거나 좋아하는 사람이 있지만 사귀기 전",
     about: "두 사람의 거리, 상대의 관심, 표현과 확인의 시기, 관계가 정해지기까지의 과정",
     never: "이미 사귀는 사이로 부르기, 곧 사귄다고 약속하기",
@@ -28,6 +32,7 @@ export const LOVE_STATUSES: LoveStatus[] = [
   },
   {
     name: "연애 중",
+    asks: "가까워지기 좋은 달, 부딪히기 쉬운 달, 중요한 이야기를 누가 언제 꺼내면 좋은지",
     told: "사귀는 사람이 있음. 약혼이나 결혼 준비도 포함",
     about: "지금 만나는 사람과의 신뢰, 대화, 다툼과 화해, 함께 정할 일, 관계의 깊이",
     never: "새로운 사람이 나타난다고 쓰기, 헤어짐이나 결혼을 단정하기",
@@ -35,6 +40,7 @@ export const LOVE_STATUSES: LoveStatus[] = [
   },
   {
     name: "기혼",
+    asks: "대화를 꺼내기 좋은 달, 서두르지 않는 것이 나은 달, 배우자 쪽에서 움직임이 있을 달",
     told: "결혼해서 함께 사는 배우자가 있음",
     about: "부부 사이의 대화, 역할과 배려, 함께 보내는 시간, 서운함과 회복, 다시 가까워지는 때",
     never: "새 인연이나 설레는 만남으로 읽기, 외도나 이혼을 암시하기",
@@ -42,6 +48,7 @@ export const LOVE_STATUSES: LoveStatus[] = [
   },
   {
     name: "이별 후",
+    asks: "상대에게서 연락이 올 흐름인지 내가 먼저 연락하는 흐름인지, 연락하기 좋은 달과 피할 달",
     told: "헤어졌고 그 사람에게 마음이 남아 있거나 재회를 생각함",
     about: "남은 마음의 정리, 그 사람과의 거리, 다시 이어질 여지, 새 마음이 들어올 자리",
     never: "아직 사귀는 사이로 쓰기, 재회를 약속하기",
@@ -49,6 +56,7 @@ export const LOVE_STATUSES: LoveStatus[] = [
   },
   {
     name: "알 수 없음",
+    asks: "마음을 표현하기 좋은 달과 쉬어 갈 달",
     told: '적혀 있지 않음. "미혼"이라고만 적혀 있으면 만나는 사람이 있는지는 모르는 것',
     about: "혼자이든 상대가 있든 받아들일 수 있는 말로, 내담자 자신의 마음과 관계를 대하는 태도",
     never: "상대가 있다거나 없다고 정하기",

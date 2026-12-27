@@ -240,6 +240,8 @@ export interface YearReport {
   /** The year in one sentence. */
   line: string;
   overall: string;
+  /** The direct answer to the client's own question, with the best months for it (at most two). */
+  answer?: { line: string; body: string; months: number[] };
   /** January to December. */
   months: { line: string; body: string }[];
   closing: string;

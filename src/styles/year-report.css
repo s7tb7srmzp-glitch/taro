@@ -262,6 +262,52 @@
   color: var(--navy);
 }
 
+/* the answer to the client's question: the months that matter, then the letter */
+.yr-page--answer {
+  padding: 12mm 7mm 8mm;
+}
+
+.yr-page--answer h2 {
+  width: 100%;
+  margin: 3mm 0 5mm;
+  font-size: 17pt;
+  line-height: 1.5;
+}
+
+.yr-answer__months {
+  display: flex;
+  justify-content: center;
+  gap: 8mm;
+  margin: 0 0 6mm;
+  padding: 0;
+  list-style: none;
+}
+
+.yr-answer__months li {
+  text-align: center;
+}
+
+.yr-answer__months img {
+  display: block;
+  height: 38mm;
+  margin: 0 auto 1.2mm;
+  border-radius: 1.5mm;
+}
+
+.yr-answer__months p {
+  font-size: 10pt;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.yr-answer__months span {
+  color: var(--gold);
+}
+
+.yr-page--answer .yr-paper {
+  padding: 6mm;
+}
+
 .yr-page--summary {
   padding: 7mm 6mm;
 }
