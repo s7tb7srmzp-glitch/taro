@@ -19,6 +19,18 @@
   background: #1b1420;
 }
 
+.report-issues {
+  width: 100%;
+  max-width: 420px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.report-issues summary {
+  cursor: pointer;
+  text-align: center;
+}
+
 .report-toolbar p {
   width: 100%;
   max-width: 420px;
@@ -228,6 +240,11 @@
   margin-bottom: 1.5mm;
   font-size: 11.5pt;
   color: #5b3a86;
+}
+
+.report-block__line {
+  margin-bottom: 1.5mm !important;
+  font-weight: 700;
 }
 
 .report-block--summary {

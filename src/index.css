@@ -1767,6 +1767,26 @@ button.color-grid__item {
   color: #ff9a9a;
 }
 
+/* background accuracy check: one quiet line, only when something needs a second look */
+.review-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 182, 72, 0.5);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.review-notice summary {
+  cursor: pointer;
+}
+
+.review-notice p {
+  margin: 6px 0 0;
+}
+
 /* running build and new-version notice */
 .app-version {
   display: flex;
@@ -1974,4 +1994,20 @@ button.color-grid__item {
   margin-left: auto;
   display: flex;
   gap: 8px;
+}
+
+/* story test page (?test=stories) */
+.story-test {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  line-height: 1.6;
+}
+
+.story-test li {
+  margin-bottom: 16px;
+}
+
+.story-test__judgment {
+  white-space: pre-wrap;
 }

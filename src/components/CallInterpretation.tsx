@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { CallReaction, CallScript } from "../lib/types";
 import { ChatMessages, CopyButton, splitMessages } from "./ChatMessages";
+import { ReviewNotice } from "./ReviewNotice";
 
 interface CallInterpretationProps {
   script: CallScript;
@@ -39,6 +40,8 @@ export function CallInterpretation({ script, reactions, facts, onRemoveFact }: C
         <p>{script.coreConclusion || "첫 답변이 비어 있어요. 다시 생성해주세요."}</p>
       </section>
 
+      <ReviewNotice notes={script.review} />
+
       {script.detail && (
         <details className="call-fold" open={detailOpen} onToggle={(e) => setDetailOpen(e.currentTarget.open)}>
           <summary>🃏 카드 해석 메시지 ({splitMessages(script.detail).length}개)</summary>
@@ -50,6 +53,12 @@ export function CallInterpretation({ script, reactions, facts, onRemoveFact }: C
       <details className="call-fold call-fold--study">
         <summary>📚 해석 근거 (상담사만 보기 · 보내지 않아요)</summary>
         <div className="call-fold__body">
+          {script.judgment && (
+            <section className="call-note">
+              <h4>사연을 이렇게 읽었어요</h4>
+              <p>{script.judgment}</p>
+            </section>
+          )}
           {script.notes ? (
             NOTE_SECTIONS.filter((s) => script.notes![s.key]).map((s) => (
               <section key={s.key} className="call-note">

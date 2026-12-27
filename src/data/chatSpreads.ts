@@ -1,3 +1,4 @@
+import { isYearSpread } from "../lib/year";
 import { SPREADS, type SpreadTemplate } from "./spreads";
 
 /**
@@ -118,7 +119,18 @@ export const GENERAL_SPREADS: SpreadTemplate[] = [
   },
 ];
 
-export const CHAT_SPREADS: SpreadTemplate[] = [...SPREADS, ...GENERAL_SPREADS];
+/** "올해" is wrong for a year read in December. Only chat consultation renames it; study mode keeps its labels. */
+function withoutThisYear(spread: SpreadTemplate): SpreadTemplate {
+  if (!isYearSpread(spread.id)) return spread;
+  const rename = (text: string) => text.replace(/올해 /g, "");
+  return {
+    ...spread,
+    summary: rename(spread.summary),
+    positions: spread.positions.map((p) => ({ ...p, label: rename(p.label) })),
+  };
+}
+
+export const CHAT_SPREADS: SpreadTemplate[] = [...SPREADS.map(withoutThisYear), ...GENERAL_SPREADS];
 
 export const CHAT_SPREADS_BY_ID: Record<string, SpreadTemplate> = Object.fromEntries(
   CHAT_SPREADS.map((s) => [s.id, s]),

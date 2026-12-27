@@ -26,6 +26,7 @@ import type {
   ExtraCardFlow,
   ExtraCardLogEntry,
   SessionInfo,
+  YearReport,
 } from "../lib/types";
 import {
   listCallSessions,
@@ -37,10 +38,13 @@ import {
   loadCallDraft,
   clearCallDraft,
 } from "../lib/callStorage";
-import { requestCallScript, requestCallFollowUp, requestFollowReading, requestCallClosing } from "../lib/ai";
+import { requestCallScript, requestCallFollowUp, requestFollowReading, requestCallClosing, describeSessionCards } from "../lib/ai";
 import type { CallTurnInput } from "../lib/ai";
 import { classifyProposalAnswer, findRepeatedQuestion } from "../lib/callText";
 import { flowMissingSlots, settledStatus } from "../lib/followReading";
+import { reviewMessage } from "../lib/accuracy";
+import { isYearSpread } from "../lib/year";
+import { drawKey, requestYearReport } from "../lib/yearReport";
 import { hasApiKey } from "../lib/settings";
 
 function todayIso(): string {
@@ -145,6 +149,12 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   /** The reply being written for the initial or a follow-up reading. */
   const [preview, setPreview] = useState("");
   const [showReport, setShowReport] = useState(false);
+  const [yearReport, setYearReport] = useState<YearReport | null>(null);
+  const [reportProgress, setReportProgress] = useState<string | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
+  /** The consultation on screen, for work that finishes after the counselor may have moved on. */
+  const currentCallRef = useRef(callId);
+  currentCallRef.current = callId;
   const [saved, setSaved] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [apiKeyPresent, setApiKeyPresent] = useState(() => hasApiKey());
@@ -186,7 +196,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     if (step !== "live" || !spreadId) return;
     saveCallDraft({ call: buildSession(), saved });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, callId, session, spreadId, placements, script, reactions, extraCards, facts, closing, extraFlow, extraLog, followReadings, saved]);
+  }, [step, callId, session, spreadId, placements, script, reactions, extraCards, facts, closing, extraFlow, extraLog, followReadings, yearReport, saved]);
 
   useEffect(() => {
     if (!scrollToReplyRef.current) return;
@@ -244,6 +254,8 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setReactions([]);
     setExtraCards([]);
     setFacts([]);
+    setYearReport(null);
+    setReportError(null);
     setClosing(null);
     setClosingError(null);
     setError(null);
@@ -269,6 +281,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setExtraCards(s.extraCards ?? []);
     setFacts(s.facts ?? []);
     setClosing(s.closing ?? null);
+    setYearReport(s.yearReport ?? null);
     setClosingError(null);
     resetExtra(resumeFlow(s.extraFlow), s.extraCardLog ?? [], s.followReadings ?? []);
     setError(null);
@@ -292,6 +305,8 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setReactions([]);
     setExtraCards([]);
     setFacts([]);
+    setYearReport(null);
+    setReportError(null);
     setClosing(null);
     setClosingError(null);
     resetExtra();
@@ -335,8 +350,33 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       extraFlow: extraFlow ?? undefined,
       extraCardLog: extraLog,
       followReadings,
+      yearReport: yearReport ?? undefined,
       createdAt: new Date().toISOString(),
     };
+  }
+
+  /** The year spreads get their own report text; it is written once per draw and then kept. */
+  async function handleOpenReport(rewrite = false) {
+    if (!spread || reportProgress) return;
+    const current = yearReport?.draw === drawKey(spread, placements);
+    if (!isYearSpread(spread.id) || (current && !rewrite)) {
+      setShowReport(true);
+      return;
+    }
+    setShowReport(false);
+    setReportError(null);
+    setReportProgress("리포트 글을 준비하고 있어요…");
+    try {
+      const written = await requestYearReport(session, spread, placements, setReportProgress);
+      if (currentCallRef.current !== callId) return;
+      setYearReport(written);
+      setSaved(false);
+      setShowReport(true);
+    } catch (e) {
+      if (currentCallRef.current === callId) setReportError(e instanceof Error ? e.message : "리포트 글을 만들지 못했어요.");
+    } finally {
+      setReportProgress(null);
+    }
   }
 
   async function handleGenerateScript() {
@@ -347,6 +387,10 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     try {
       const result = await requestCallScript(buildSession(), setPreview);
       setScript(result);
+      const checked = [result.coreConclusion, result.detail].filter(Boolean).join("\n\n");
+      void findProblems({ ...buildSession(), reactions: [], followReadings: [], facts: [] }, checked).then((review) => {
+        if (review.length) setScript((now) => (now === result ? { ...now, review } : now));
+      });
       setReactions([]);
       setExtraCards([]);
       setClosing(null);
@@ -405,11 +449,20 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     };
   }
 
-  function recordReply(turn: Omit<CallReaction, "answer">, reply: CallReply, ctx: ExtraContext) {
+  /** Reads a finished message once more in the background; a failed check simply shows nothing. */
+  async function findProblems(about: CallSession, message: string) {
+    const said = (about.reactions ?? []).map((r) => r.remark).filter(Boolean);
+    return reviewMessage({
+      story: about.session.question,
+      cards: describeSessionCards(about),
+      known: [...(about.facts ?? []), ...said].map((x) => `- ${x}`).join("\n"),
+      message,
+    }).catch(() => []);
+  }
+
+  function recordReply(turn: Omit<CallReaction, "answer">, reply: CallReply, ctx: ExtraContext, reading?: CallFollowReading) {
     const { flow, suppressed } = proposalFromReply(reply, ctx);
-    setReactions((prev) => [
-      ...prev,
-      {
+    const added: CallReaction = {
         ...turn,
         answer: reply.answer,
         rationale: reply.rationale || undefined,
@@ -419,8 +472,21 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
         next: suppressed && reply.next === "extra-card" ? "continue" : reply.next,
         extraCardSuggestion: reply.cardProposed ? reply.extraCardSuggestion : undefined,
         proposalSuppressed: suppressed,
+    };
+    setReactions((prev) => [...prev, added]);
+    const about = buildSession();
+    const message = [reading?.result.conclusion, reading?.result.cards, reply.answer].filter(Boolean).join("\n\n");
+    void findProblems(
+      {
+        ...about,
+        reactions: [...reactions, added],
+        facts: mergeFacts(facts, reply.newFacts),
+        followReadings: reading ? [...followReadings, reading] : followReadings,
       },
-    ]);
+      message,
+    ).then((review) => {
+      if (review.length) setReactions((prev) => prev.map((r) => (r === added ? { ...r, review } : r)));
+    });
     setExtraLog(ctx.log);
     commitFlow(flow);
     if (reply.newFacts.length > 0) setFacts((prev) => mergeFacts(prev, reply.newFacts));
@@ -639,6 +705,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
         { question: `[후속 리딩 ${reading.order}] ${question}`, kind: "extra-card", readingId: reading.id },
         reply,
         { log, flow: null },
+        reading,
       );
     } catch (e) {
       // Keep the picked cards and the question so a retry costs only a tap.
@@ -877,9 +944,19 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
               <section className="call-zone" aria-label="카드 해석">
                 <CallInterpretation script={script} reactions={reactions} facts={facts} onRemoveFact={handleRemoveFact} />
                 {canReport && (
-                  <button type="button" className="btn no-print" onClick={() => setShowReport(true)}>
-                    📄 내담자에게 보낼 PDF 만들기
+                  <button
+                    type="button"
+                    className="btn no-print"
+                    onClick={() => handleOpenReport()}
+                    disabled={!!reportProgress}
+                  >
+                    {reportProgress ?? "📄 내담자에게 보낼 PDF 만들기"}
                   </button>
+                )}
+                {reportError && (
+                  <p className="call-error no-print" role="alert">
+                    {reportError}
+                  </p>
                 )}
               </section>
             </>
@@ -982,6 +1059,12 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
           placements={placements}
           script={script}
           closing={closing}
+          yearReport={isYearSpread(spread.id) ? yearReport : null}
+          onYearReportChange={(next) => {
+            setYearReport(next);
+            setSaved(false);
+          }}
+          onRewrite={() => handleOpenReport(true)}
           onClose={() => setShowReport(false)}
         />
       )}

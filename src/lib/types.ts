@@ -24,6 +24,13 @@ export interface Reading {
   createdAt: string;
 }
 
+/** A sentence the background check thinks the counselor should look at before sending. */
+export interface ReviewNote {
+  sentence: string;
+  reason: string;
+  fixed: string;
+}
+
 /** The structured phone-consultation script generated for a counselor mid-call. */
 export interface CallScript {
   /** ~15 seconds: the one or two sentences the counselor leads with. */
@@ -40,6 +47,10 @@ export interface CallScript {
   guide?: CallGuide;
   /** Structured study notes. Absent on scripts saved before this existed (use `rationale`). */
   notes?: CallNotes;
+  /** How the story was read before writing: whose cards these are, what is asked, what is known. */
+  judgment?: string;
+  /** Set only when the background check found something. */
+  review?: ReviewNote[];
 }
 
 /** "확인 질문" | "심화 질문" | "상담 마무리" */
@@ -213,6 +224,21 @@ export interface CallReaction extends FollowUp {
   extraReading?: ExtraCardReading;
   /** Set on the turn produced by a follow-up reading (see CallSession.followReadings). */
   readingId?: string;
+  /** Set only when the background check found something. */
+  review?: ReviewNote[];
+}
+
+/** The text of a year report, written apart from the chat messages and editable by the counselor. */
+export interface YearReport {
+  year: number;
+  /** The draw this text was written for (see drawKey). */
+  draw: string;
+  /** The year in one sentence. */
+  line: string;
+  overall: string;
+  /** January to December. */
+  months: { line: string; body: string }[];
+  closing: string;
 }
 
 export interface CallSession {
@@ -232,6 +258,7 @@ export interface CallSession {
   extraCardLog?: ExtraCardLogEntry[];
   /** Follow-up readings in the order they were made; never overwrites the initial reading. */
   followReadings?: CallFollowReading[];
+  yearReport?: YearReport;
   createdAt: string;
 }
 

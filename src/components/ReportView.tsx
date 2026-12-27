@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FocusEvent } from "react";
 import { createPortal } from "react-dom";
 import type { SpreadTemplate, SpreadPosition } from "../data/spreads";
 import { CARDS_BY_ID, type CardDef } from "../data/cards";
 import { shortLabel } from "../data/spreadLabels";
 import { analyzeCardMix } from "../lib/cardMix";
 import { splitMessages } from "./ChatMessages";
-import type { CallClosing, CallScript, SessionInfo } from "../lib/types";
+import { checkReport } from "../lib/yearReport";
+import type { CallClosing, CallScript, SessionInfo, YearReport } from "../lib/types";
 import "../styles/report.css";
 
 /** A tall page that fills a phone screen; only in effect while the report is open. */
@@ -24,6 +25,10 @@ interface ReportViewProps {
   placements: Record<string, string>;
   script: CallScript;
   closing: CallClosing | null;
+  /** Set for the year spreads, whose text is written for the report instead of copied from the chat. */
+  yearReport: YearReport | null;
+  onYearReportChange: (report: YearReport) => void;
+  onRewrite: () => void;
   onClose: () => void;
 }
 
@@ -68,7 +73,18 @@ function parseBlock(message: string): { heading: string; body: string } {
 }
 
 /** A client-facing report of the reading, saved as PDF through the browser's print dialog. */
-export function ReportView({ session, spread, placements, script, closing, onClose }: ReportViewProps) {
+export function ReportView({
+  session,
+  spread,
+  placements,
+  script,
+  closing,
+  yearReport,
+  onYearReportChange,
+  onRewrite,
+  onClose,
+}: ReportViewProps) {
+  const [confirmRewrite, setConfirmRewrite] = useState(false);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [ready, setReady] = useState(false);
 
@@ -104,7 +120,18 @@ export function ReportView({ session, spread, placements, script, closing, onClo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** An edit is stored when its text loses focus, so finish the one in progress first. */
+  function finishEditing() {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+
+  function close() {
+    finishEditing();
+    onClose();
+  }
+
   function save() {
+    finishEditing();
     const title = document.title;
     // Browsers suggest the page title as the PDF file name.
     document.title = `타로리딩_${name || "리포트"}_${session.date}`;
@@ -113,6 +140,14 @@ export function ReportView({ session, spread, placements, script, closing, onClo
   }
 
   const editable = { contentEditable: true, suppressContentEditableWarning: true } as const;
+  const stored = (current: string, apply: (text: string) => YearReport) => ({
+    ...editable,
+    onBlur: (e: FocusEvent<HTMLElement>) => {
+      const text = e.currentTarget.innerText.replace(/\s+/g, " ").trim();
+      if (text !== current) onYearReportChange(apply(text));
+    },
+  });
+  const issues = yearReport ? checkReport(yearReport) : [];
   const thumb = ({ card }: Placed) => thumbs[card.id] && <img key={card.id} src={thumbs[card.id]} alt={card.nameKo} />;
   const ending = closing
     ? [closing.punchline, closing.considerations, closing.closingLine].filter(Boolean)
@@ -124,13 +159,32 @@ export function ReportView({ session, spread, placements, script, closing, onClo
         <button type="button" className="btn btn--primary" onClick={save} disabled={!ready}>
           {ready ? "PDF로 저장" : "카드 준비 중…"}
         </button>
-        <button type="button" className="btn" onClick={onClose}>
+        {yearReport && (
+          <button type="button" className="btn" onClick={() => (confirmRewrite ? onRewrite() : setConfirmRewrite(true))}>
+            {confirmRewrite ? "한 번 더 누르면 고친 글이 바뀌어요" : "글 다시 만들기"}
+          </button>
+        )}
+        <button type="button" className="btn" onClick={close}>
           닫기
         </button>
         <p>
-          인쇄 창의 "대상"에서 <strong>PDF로 저장</strong>을 고르세요. 글은 눌러서 바로 고칠 수 있어요. 고친 글은 이
-          창을 닫으면 사라져요.
+          인쇄 창의 "대상"에서 <strong>PDF로 저장</strong>을 고르세요. 글은 눌러서 바로 고칠 수 있어요.{" "}
+          {yearReport
+            ? "총운부터 맺는말까지 고친 글은 이 상담에 남아요. 계속 보관하려면 상담 화면에서 저장을 누르세요."
+            : "고친 글은 이 창을 닫으면 사라져요."}
         </p>
+        {issues.length > 0 && (
+          <details className="report-issues">
+            <summary>다시 볼 곳이 {issues.length}군데 있어요</summary>
+            <ul>
+              {issues.map((issue) => (
+                <li key={issue.label}>
+                  {issue.label.replace("한마디", " 한마디").replace("새해문장", "새해의 한 문장")}: {issue.problems.join(", ")}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
 
       <article className="report">
@@ -146,9 +200,15 @@ export function ReportView({ session, spread, placements, script, closing, onClo
 
         <section className="report-section">
           <h2>✦ 먼저 전하는 이야기</h2>
-          <p className="report-quote" {...editable}>
-            {script.coreConclusion}
-          </p>
+          {yearReport ? (
+            <p className="report-quote" {...stored(yearReport.line, (line) => ({ ...yearReport, line }))}>
+              {yearReport.line}
+            </p>
+          ) : (
+            <p className="report-quote" {...editable}>
+              {script.coreConclusion}
+            </p>
+          )}
 
           {mix && (
             <>
@@ -185,7 +245,45 @@ export function ReportView({ session, spread, placements, script, closing, onClo
 
         <section className="report-section report-readings">
           <h2>✦ 카드별 이야기</h2>
-          {splitMessages(script.detail).map((message) => {
+          {yearReport && (
+            <>
+              {placed.map((p) => {
+                const month = Number(p.position.id.match(/^m(\d+)$/)?.[1] ?? 0);
+                const text = month ? yearReport.months[month - 1] : { line: yearReport.line, body: yearReport.overall };
+                const withMonth = (change: Partial<typeof text>): YearReport => ({
+                  ...yearReport,
+                  months: yearReport.months.map((m, i) => (i === month - 1 ? { ...m, ...change } : m)),
+                });
+                return (
+                  <div key={p.position.id} className="report-block">
+                    <div className="report-block__cards">{thumb(p)}</div>
+                    <div className="report-block__text">
+                      <h3>
+                        {p.position.label} · {p.card.nameKo}
+                      </h3>
+                      {month > 0 && (
+                        <p className="report-block__line" {...stored(text.line, (line) => withMonth({ line }))}>
+                          {text.line}
+                        </p>
+                      )}
+                      <p
+                        {...stored(text.body, (body) => (month ? withMonth({ body }) : { ...yearReport, overall: body }))}
+                      >
+                        {text.body}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="report-block report-block--summary">
+                <div className="report-block__text">
+                  <h3>{yearReport.year}년을 지나는 마음</h3>
+                  <p {...stored(yearReport.closing, (text) => ({ ...yearReport, closing: text }))}>{yearReport.closing}</p>
+                </div>
+              </div>
+            </>
+          )}
+          {!yearReport && splitMessages(script.detail).map((message) => {
             const { heading, body } = parseBlock(message);
             const cards = heading ? cardsForHeading(heading, placed) : [];
             const summary = /종합|조언/.test(heading);

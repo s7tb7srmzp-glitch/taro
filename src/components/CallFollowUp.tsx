@@ -4,6 +4,7 @@ import { GUIDE_KIND_TEXT, NEXT_TEXT } from "../lib/callText";
 import { CARDS_BY_ID } from "../data/cards";
 import { readingTypeLabel } from "./CallReadings";
 import { ChatMessages, CopyButton } from "./ChatMessages";
+import { ReviewNotice } from "./ReviewNotice";
 
 interface CallFollowUpProps {
   reactions: CallReaction[];
@@ -93,6 +94,8 @@ export function CallFollowUp({ reactions, readings }: CallFollowUpProps) {
         <h3>💬 지금 보낼 답장</h3>
         <ChatMessages text={latest.answer} />
       </section>
+
+      <ReviewNotice notes={latest.review} />
 
       {latest.nextQuestion && (
         <section className="call-ask">

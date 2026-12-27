@@ -62,7 +62,7 @@ export function ChatSetup({ session, onSessionChange, spreadId, onSelectSpread, 
             <textarea
               className="chat-story"
               rows={7}
-              placeholder="내담자가 채팅으로 보낸 사연을 붙여넣어 주세요. 실명·연락처는 지워 주세요."
+              placeholder={"누구와 어떤 사이인지, 무슨 일이 있었는지(언제), 지금은 어떤지, 가장 궁금한 것 한 가지를 적어 주세요.\n실명·연락처는 지워 주세요."}
               value={session.question}
               onChange={(e) => onSessionChange({ ...session, question: e.target.value })}
             />

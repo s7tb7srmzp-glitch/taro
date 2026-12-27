@@ -14,16 +14,18 @@ import type {
 import { SPREADS_BY_ID } from "../data/spreads";
 import { CHAT_SPREADS, CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
 import { CARDS_BY_ID } from "../data/cards";
+import { cardCoreText } from "../data/cardCore";
 import { COLOR_CARDS_BY_ID } from "../data/colorTarot";
 import { getApiKey } from "./settings";
 import { analyzeCardMix, cardMixPromptLines } from "./cardMix";
 import { readTextStream } from "./sse";
+import { isYearSpread, targetYear } from "./year";
 
 const ANTHROPIC_MODEL = "claude-sonnet-5";
 const NO_MARKDOWN_NOTE =
   "(마크다운 문법(#, *, -, --- 등)을 쓰지 말고, 일반 텍스트와 줄바꿈만 사용해서 답해주세요.)";
 
-type ChatMessage = { role: "user" | "assistant"; content: string };
+export type ChatMessage = { role: "user" | "assistant"; content: string };
 
 function buildInterpretationPrompt(
   reading: Reading,
@@ -58,6 +60,11 @@ interface CallOptions {
   fast?: boolean;
   /** Stream the reply, reporting the text so far. */
   onText?: (textSoFar: string) => void;
+  maxTokens?: number;
+  /** How much Claude thinks before writing, for requests where quality matters more than the wait. */
+  effort?: "low" | "medium" | "high";
+  /** Try once more after a passing failure. Always on for `fast` requests. */
+  retry?: boolean;
 }
 
 /** A failure that usually passes on the next try: the service was busy or the connection dropped. */
@@ -69,7 +76,7 @@ const RETRY_DELAY_MS = 1500;
 async function callClaude(
   apiKey: string,
   messages: ChatMessage[],
-  { fast, onText }: CallOptions = {},
+  { fast, onText, maxTokens = 4096, effort }: CallOptions = {},
 ): Promise<{ text: string; truncated: boolean }> {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -81,9 +88,10 @@ async function callClaude(
     },
     body: JSON.stringify({
       model: ANTHROPIC_MODEL,
-      max_tokens: 4096,
+      max_tokens: maxTokens,
       messages,
       ...(fast ? { thinking: { type: "disabled" } } : {}),
+      ...(effort ? { output_config: { effort } } : {}),
       ...(onText ? { stream: true } : {}),
     }),
   }).catch(() => {
@@ -121,14 +129,14 @@ async function callWithRetry(apiKey: string, messages: ChatMessage[], options: C
   try {
     return await callClaude(apiKey, messages, options);
   } catch (e) {
-    if (!options.fast || !(e instanceof TransientError)) throw e;
+    if (!(options.fast || options.retry) || !(e instanceof TransientError)) throw e;
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     return callClaude(apiKey, messages, options);
   }
 }
 
 /** Runs the conversation, automatically asking Claude to continue if a reply gets cut off by max_tokens. */
-async function runToCompletion(apiKey: string, messages: ChatMessage[], options: CallOptions = {}): Promise<string> {
+export async function runToCompletion(apiKey: string, messages: ChatMessage[], options: CallOptions = {}): Promise<string> {
   const working = [...messages];
   let fullText = "";
 
@@ -145,7 +153,7 @@ async function runToCompletion(apiKey: string, messages: ChatMessage[], options:
   return fullText;
 }
 
-function requireApiKey(): string {
+export function requireApiKey(): string {
   const apiKey = getApiKey();
   if (!apiKey) {
     throw new Error("API 키가 설정되어 있지 않습니다. 설정에서 Anthropic API 키를 먼저 등록해주세요.");
@@ -204,6 +212,7 @@ export async function requestFollowUp(reading: Reading, question: string): Promi
 /* ---------- chat-consultation mode (internal names still say "call") ---------- */
 
 const SCRIPT_LABELS = [
+  "판단",
   "핵심결론",
   "상세설명",
   "가이드유형",
@@ -218,6 +227,7 @@ const SCRIPT_LABELS = [
   "질문",
 ] as const;
 const REPLY_LABELS = [
+  "판단",
   "할말",
   "질문유형",
   "다음질문",
@@ -239,7 +249,7 @@ const CLOSING_LABELS = ["공감", "핵심흐름", "한마디", "돌봄", "인사
 /** How many recent live turns are replayed verbatim; older ones are folded into a short summary. */
 const RECENT_TURNS = 6;
 
-type CallCardLine = { position: string; weight: number; card: string };
+type CallCardLine = { position: string; weight: number; card: string; core: string };
 
 function requireSpread(spreadId: string) {
   const spread = CHAT_SPREADS_BY_ID[spreadId];
@@ -253,7 +263,7 @@ function spreadCardLines(spread: ReturnType<typeof requireSpread>, placements: R
     .filter((p) => placements[p.id])
     .map((p) => {
       const card = CARDS_BY_ID[placements[p.id]];
-      return { position: p.label, weight: p.weight ?? 2, card: card?.nameKo ?? "?" };
+      return { position: p.label, weight: p.weight ?? 2, card: card?.nameKo ?? "?", core: cardCoreText(placements[p.id]) };
     });
 }
 
@@ -262,7 +272,7 @@ function buildCallCardLines(session: CallSession, spread: ReturnType<typeof requ
 }
 
 function formatCardLines(cards: CallCardLine[]): string {
-  return cards.map((c) => `- ${c.position} (비중 ${c.weight}/3, 3이 핵심): ${c.card}`).join("\n");
+  return cards.map((c) => `- ${c.position} (비중 ${c.weight}/3, 3이 핵심): ${c.card} — ${c.core}`).join("\n");
 }
 
 /** Year spreads keep one message per month instead of grouping positions. */
@@ -272,23 +282,42 @@ function yearGuidance(overall: string, topic: string): string[] {
     `- 모든 카드는 ${topic} 관점으로만 읽으세요.`,
     `- 카드 해석은 여러 달을 묶지 말고 "${overall}" 문단 하나와 1월부터 12월까지 달마다 문단 하나씩`,
     `  순서대로 쓰세요. 다른 곳의 문단 수나 글자 수 제한보다 이 규칙이 우선합니다.`,
-    `- 각 달 문단 첫 줄은 "N월 · 카드 이름", 다음 줄은 1~2문장(공백 포함 60~100자)으로 그 달의`,
-    `  흐름과 할 일을 짧게 쓰세요.`,
+    `- 각 달 문단 첫 줄은 "N월 · 카드 이름", 다음 줄은 1~2문장(공백 포함 60~100자)으로 그 달이 어떤`,
+    `  때인지와 어울리는 태도를 쓰세요. 달마다 할 일을 정해 주지 마세요.`,
+    `- 내담자가 앞 달에 무언가를 했다고 전제하지 마세요. 어느 해인지는 "올해"가 아니라 연도로 쓰세요.`,
     `- 마지막에 좋은 달과 조심할 달을 짚는 "종합" 문단을 덧붙이세요.`,
   ];
 }
 
+/** Every card on the table so far, with the deck meaning. */
+export function describeSessionCards(session: CallSession): string {
+  const spread = CHAT_SPREADS_BY_ID[session.spreadId];
+  const readings = session.followReadings ?? [];
+  return [
+    spread ? formatCardLines(buildCallCardLines(session, spread)) : "",
+    ...readings.map((r) => {
+      const next = r.spreadId ? CHAT_SPREADS_BY_ID[r.spreadId] : undefined;
+      const title = `[후속 리딩 ${r.order} — 질문: ${r.question}]`;
+      if (r.kind === "color") return [title, ...colorCardLines(r.colorIds ?? [])].join("\n");
+      if (r.kind === "spread" && next) return [title, formatCardLines(spreadCardLines(next, r.placements ?? {}))].join("\n");
+      return [title, ...(r.cardIds ?? []).map((id) => `- 보충 카드: ${CARDS_BY_ID[id]?.nameKo ?? id} — ${cardCoreText(id)}`)].join("\n");
+    }),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** Extra reading instructions for spreads whose structure needs a specific comparison. */
 const CALL_SPREAD_GUIDANCE: Record<string, string[]> = {
-  "new-year-12": yearGuidance("올해 총운", "올해 전반"),
+  "new-year-12": yearGuidance("총운", "그해 전반"),
   "new-year-fortune": [
     `이 배열은 신년운세(1월~12월 + 올해의 상황·필요한 자세·전반적인 결과)입니다.`,
     `- 카드 해석은 달을 계절로 묶지 말고 1월부터 12월까지 달마다 문단 하나씩 쓰고, 이어서 상황·자세·결과를`,
     `  각각 한 문단으로 쓰세요. 다른 곳의 문단 수 제한보다 이 규칙이 우선합니다.`,
     `- 각 달 문단 첫 줄은 "N월 · 카드 이름", 다음 줄은 그 달의 흐름과 할 일입니다.`,
   ],
-  "new-year-money": yearGuidance("올해 금전 총운", "금전(수입·지출·저축·투자에서 살필 점)"),
-  "new-year-career": yearGuidance("올해 직장 총운", "직장과 일(업무·인간관계·이직이나 취업·평가)"),
+  "new-year-money": yearGuidance("금전 총운", "금전(수입·지출·저축·투자에서 살필 점)"),
+  "new-year-career": yearGuidance("직장 총운", "직장과 일(업무·인간관계·이직이나 취업·평가)"),
   "two-choice": [
     `이 배열은 양자택일입니다. 질문 속 두 선택지를 A와 B로 보고 다음을 지켜주세요.`,
     `- A와 B 각각 "과정(가까운 미래 자리)"과 "결과(결과 자리)"를 따로 구분해서 읽으세요.`,
@@ -304,6 +333,33 @@ const CHAT_WRITING_RULES = [
   `- 내담자가 휴대폰 채팅창에서 읽는 글입니다. 해요체 존댓말로, 한 문장을 짧게 쓰세요.`,
   `- 어려운 타로 용어는 풀어서 쓰고, 한 메시지에 한 가지 이야기만 담으세요.`,
   `- 말로 할 때 쓰는 추임새, 괄호 설명, 이모지, 상담사에게 하는 지시는 메시지에 넣지 마세요.`,
+];
+
+/** Decide first, then write. Kept out of the messages, so the client never sees it. */
+const JUDGMENT_FORMAT = [
+  `===판단===`,
+  `(글을 쓰기 전에 사연과 자리 이름을 읽고 아래 다섯 줄을 먼저 정하세요. 상담사만 봅니다.)`,
+  `주인공: (이 질문의 답을 쥔 쪽. 내담자 / 상대방 / 평가하는 쪽 중 하나)`,
+  `자리별: (자리마다 누구 이야기인지 "자리=주인공"으로. 모두 같으면 "모두 내담자"처럼)`,
+  `궁금한 것: (가장 알고 싶은 것 한 가지)`,
+  `이미 일어난 일: (사연에 적힌 사실만)`,
+  `모르는 일: (사연에 없어 지어내면 안 되는 것)`,
+];
+
+const SUBJECT_RULES = [
+  `주인공 원칙:`,
+  `- 카드 옆에 적힌 "뜻 (방향)"은 상담사가 정한 기준입니다. 이 뜻과 방향에서 벗어나지 마세요.`,
+  `- 카드는 그 자리의 주인공 이야기입니다. 자리 이름에 사람이 드러나면(나, 상대방) 그 사람이 주인공이고,`,
+  `  자리 이름만으로 알 수 없으면 질문의 답을 쥔 쪽이 주인공입니다.`,
+  `- "그 사람의 마음이 궁금해요"는 상대방, "이직·승진·합격이 될까요"의 결과는 평가하는 쪽(회사, 심사하는`,
+  `  사람), 앞으로의 운이나 내가 할 선택은 내담자가 주인공입니다.`,
+  `- 주인공이 상대방이나 평가하는 쪽이면 방향도 그쪽 기준입니다. 그들의 "밖"에 내담자가 있습니다. 예를 들어`,
+  `  펜타클 에이스는 내담자에게는 "기회가 온다", 상대방에게는 "내담자를 놓치기 아까운 사람으로 본다",`,
+  `  평가하는 쪽에게는 "자리나 조건을 내줄 뜻이 있다"입니다.`,
+  `- 누구 이야기인지 문장에 드러내세요("그분은", "회사 쪽에서는"). 상대방이나 평가하는 쪽을 읽은 뒤에는`,
+  `  그래서 내담자에게 어떤 의미인지로 마무리하세요.`,
+  `- "될까요?"라고 물으면 어느 쪽으로 기우는지 분명히 말하되 결과를 약속하지 마세요.`,
+  `- 코트 카드는 "그런 사람을 만나거나 스스로 그렇게 된다"처럼 두 갈래로 쓰지 말고 한쪽만 고르세요.`,
 ];
 
 const CALL_READING_RULES = [
@@ -353,10 +409,11 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     ``,
     `내담자: ${session.session.querentName || "익명"}`,
     `날짜: ${session.session.date || "미상"}`,
+    ...(isYearSpread(spreadId) ? [`대상 연도: ${targetYear(session.session)}년 (이 해의 운을 봅니다)`] : []),
     `내담자의 사연·질문: ${session.session.question || "(사연 없음)"}`,
     `스프레드: ${spreadName}`,
     ``,
-    `배치된 카드 (자리: 카드):`,
+    `배치된 카드 (자리: 카드 — 뜻 (방향)):`,
     cardLines,
     ``,
     ...(guidance ? [...guidance, ``] : []),
@@ -364,6 +421,7 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     `다음 형식을 정확히 지켜서, 구분자 줄을 그대로 포함해 작성해주세요 (구분자 앞뒤에 다른`,
     `글자를 붙이지 마세요):`,
     ``,
+    ...JUDGMENT_FORMAT,
     `===핵심결론===`,
     mix
       ? `(첫 답장 메시지: 4~5문장, 공백 포함 250~350자. 첫 문장은 사연에 대한 짧은 공감, 이어서 가장`
@@ -396,6 +454,7 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     `===주의점===`,
     `(단정하면 안 되는 부분을 한 문장)`,
     ``,
+    ...SUBJECT_RULES,
     ...CALL_READING_RULES,
     ...CALL_QUESTION_RULES,
     `- "핵심결론"/"상세설명"/"가이드"/"마무리"는 채팅창에 그대로 붙여 보낼 메시지입니다.`,
@@ -445,6 +504,7 @@ function serializeCallScript(script: CallScript): string {
   const guide = script.guide ?? { kind: "confirm" as const, text: script.questionToAsk };
   const notes = script.notes;
   return [
+    ...(script.judgment ? [`===판단===`, script.judgment] : []),
     `===핵심결론===`,
     script.coreConclusion,
     `===상세설명===`,
@@ -473,7 +533,7 @@ function serializeCallScript(script: CallScript): string {
 }
 
 /** Splits a reply on `===label===` delimiter lines. Returns null when no delimiter is found. */
-function parseSections<L extends string>(raw: string, labels: readonly L[]): Partial<Record<L, string>> | null {
+export function parseSections<L extends string>(raw: string, labels: readonly L[]): Partial<Record<L, string>> | null {
   const re = new RegExp(`===\\s*(${labels.join("|")})\\s*===`, "g");
   const matches = [...raw.matchAll(re)];
   if (matches.length === 0) return null;
@@ -525,6 +585,7 @@ export function parseCallScript(raw: string): CallScript {
     rationale,
     guide: kind && (guideText || kind === "close") ? { kind, text: guideText } : undefined,
     notes: hasNotes ? noteParts : undefined,
+    judgment: s["판단"] || undefined,
   };
 }
 
@@ -848,6 +909,8 @@ function buildContextBlock(session: CallSession): string {
 const CALL_REPLY_FORMAT = [
   `아래 형식으로 답해주세요. 구분자 줄은 그대로 쓰고, 앞뒤에 다른 글자를 붙이지 마세요.`,
   ``,
+  `===판단===`,
+  `(먼저 한 줄로: 내담자가 지금 묻는 것 한 가지 / 그 답의 주인공은 누구인지. 상담사만 봅니다.)`,
   `===할말===`,
   `(채팅창에 지금 보낼 답장. 1~2문단(문단 사이 빈 줄), 문단마다 2~3문장, 전체 공백 포함`,
   `300자 이내. 내담자가 쓴 말을 자연스럽게 반영하고 기존 카드 해석과 연결하세요. 앞에서 한`,
@@ -895,8 +958,20 @@ const CALL_REPLY_FORMAT = [
   `- 입력이 짧거나 반응 유형만 있으면, 구체적인 상황을 지어내지 말고 아는 만큼만 답하세요.`,
   `- 지금 배열된 카드로 답하기 어려운 질문이면 억지로 해석하지 말고 그렇다고 솔직하게 말하세요.`,
   ...CALL_QUESTION_RULES.slice(1),
+  ...SUBJECT_RULES.slice(1),
   ...CALL_READING_RULES.slice(1),
 ].join("\n");
+
+/**
+ * Only the judgment part of the first answer, from the very same prompt. The reply is cut off right
+ * after it, which keeps the story test cheap.
+ */
+export async function requestJudgment(session: CallSession): Promise<string> {
+  const spread = requireSpread(session.spreadId);
+  const prompt = buildCallScriptPrompt(session, session.spreadId, spread.name, buildCallCardLines(session, spread));
+  const { text } = await callWithRetry(requireApiKey(), [{ role: "user", content: prompt }], { fast: true, maxTokens: 700 });
+  return parseSections(text, SCRIPT_LABELS)?.["판단"] ?? "";
+}
 
 export async function requestCallScript(session: CallSession, onText?: CallOptions["onText"]): Promise<CallScript> {
   const spread = requireSpread(session.spreadId);
@@ -1018,6 +1093,8 @@ function followReadingFormat(kind: FollowReadingKind): string {
   return [
     `아래 형식으로 답해주세요. 구분자 줄은 그대로 쓰고, 앞뒤에 다른 글자를 붙이지 마세요.`,
     ``,
+    `===판단===`,
+    `(먼저 한 줄로: 후속 질문이 묻는 것 한 가지 / 그 답의 주인공은 누구인지. 상담사만 봅니다.)`,
     `===핵심결론===`,
     `(채팅으로 먼저 보낼 메시지: 후속 질문에 대한 결론 2~3문장. 첫 문장에서 직접 답하고, 가능성으로)`,
     `===카드해석===`,
@@ -1068,6 +1145,7 @@ function followReadingFormat(kind: FollowReadingKind): string {
         ]),
     `- 이번 응답에서는 카드를 더 뽑거나 다른 스프레드를 펼치자고 제안하지 마세요.`,
     ...CALL_QUESTION_RULES.slice(1),
+    ...SUBJECT_RULES.slice(1),
     ...CALL_READING_RULES.slice(1),
   ].join("\n");
 }
@@ -1123,7 +1201,7 @@ export async function requestFollowReading(
       `후속 질문: ${flow.question.trim()}`,
       `목적: ${flow.purpose?.trim() || "(상담사가 따로 적지 않음)"}`,
       `새로 뽑은 보충 카드 (최초 스프레드 카드와 별개):`,
-      ...flow.cardIds.map((id, i) => `보충 카드 ${i + 1}: ${CARDS_BY_ID[id]?.nameKo ?? id}`),
+      ...flow.cardIds.map((id, i) => `보충 카드 ${i + 1}: ${CARDS_BY_ID[id]?.nameKo ?? id} — ${cardCoreText(id)}`),
     ];
   }
 
