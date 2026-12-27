@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, type FocusEvent, type ReactNode } f
 import type { CardDef } from "../data/cards";
 import { reportTitle } from "../lib/yearReport";
 import type { SessionInfo, YearReport } from "../lib/types";
+import { Crescent, Envelope, NightSky } from "./NightLetterArt";
+import "@fontsource/nanum-myeongjo/800.css";
 import "../styles/year-report.css";
 
 interface YearReportPagesProps {
@@ -21,6 +23,7 @@ const cardName = (card: CardDef) => card.nameKo.replace(/^\d+\.\s*/, "");
 function Page({ name, kind, children }: { name: string; kind: string; children: ReactNode }) {
   return (
     <section className={`yr-page yr-page--${kind}`} data-page={name}>
+      <NightSky open={kind === "cover" || kind === "ending"} />
       {children}
     </section>
   );
@@ -43,7 +46,7 @@ export function YearReportPages({
   const to = report.to ?? (name ? `${name}님께` : "당신께");
   const letter =
     report.letter ??
-    `${name ? `${name}님, ` : ""}${year}년의 열두 달을 편지에 담았어요.\n한 번에 다 읽지 않아도 괜찮아요.\n그달이 오면 다시 펼쳐 보세요.`;
+    `${name ? `${name}님,\n` : ""}${year}년의 열두 달을 편지에 담았어요.\n한 번에 다 읽지 않아도 괜찮아요.\n그달이 오면 다시 펼쳐 보세요.`;
 
   function measure() {
     const pages = [...(rootRef.current?.querySelectorAll<HTMLElement>(".yr-page") ?? [])];
@@ -82,21 +85,26 @@ export function YearReportPages({
   return (
     <article className="yr" ref={rootRef}>
       <Page name="표지" kind="cover">
+        <Crescent className="yr-moon" />
         <p className="yr-kicker">밤편지타로</p>
         <h1>{reportTitle(spreadId, year)}</h1>
         <p className="yr-to" {...edit(to, (text) => ({ to: text }))}>
           {to}
         </p>
+        <Envelope className="yr-envelope" />
       </Page>
 
       <Page name="첫 이야기" kind="opening">
-        <p className="yr-letter" {...edit(letter, (text) => ({ letter: text }), true)}>
-          {letter}
-        </p>
-        <p className="yr-kicker">새해의 한 문장</p>
-        <p className="yr-sentence" {...edit(report.line, (line) => ({ line }))}>
-          {report.line}
-        </p>
+        <div className="yr-paper">
+          <Crescent className="yr-moon" />
+          <p className="yr-letter" {...edit(letter, (text) => ({ letter: text }), true)}>
+            {letter}
+          </p>
+          <p className="yr-kicker">새해의 한 문장</p>
+          <p className="yr-sentence" {...edit(report.line, (line) => ({ line }))}>
+            {report.line}
+          </p>
+        </div>
       </Page>
 
       <Page name="펼쳐진 카드" kind="cards">
@@ -126,6 +134,7 @@ export function YearReportPages({
         <p className="yr-body" {...edit(report.overall, (overall) => ({ overall }))}>
           {report.overall}
         </p>
+        <Crescent className="yr-mark" />
       </Page>
 
       {report.months.map((month, i) => (
@@ -138,27 +147,32 @@ export function YearReportPages({
           <p className="yr-body" {...editMonth(i, "body")}>
             {month.body}
           </p>
+          <Crescent className="yr-mark" />
         </Page>
       ))}
 
       <Page name="열두 달의 한마디" kind="summary">
         <h2>{year}년, 열두 달의 한마디</h2>
-        <ol>
-          {report.months.map((month, i) => (
-            <li key={i}>
-              <span>{i + 1}월</span>
-              {month.line}
-            </li>
-          ))}
-        </ol>
-        <p className="yr-body" {...edit(report.closing, (closing) => ({ closing }))}>
-          {report.closing}
-        </p>
+        <div className="yr-paper">
+          <ol>
+            {report.months.map((month, i) => (
+              <li key={i}>
+                <span>{i + 1}월</span>
+                {month.line}
+              </li>
+            ))}
+          </ol>
+          <p className="yr-body" {...edit(report.closing, (closing) => ({ closing }))}>
+            {report.closing}
+          </p>
+        </div>
       </Page>
 
       <Page name="마무리" kind="ending">
-        <p>당신의 마음에 보내는 밤편지</p>
+        <Crescent className="yr-moon" />
+        <p className="yr-ending">당신의 마음에 보내는 밤편지</p>
         <p className="yr-kicker">밤편지타로</p>
+        <Envelope className="yr-envelope" />
       </Page>
     </article>
   );

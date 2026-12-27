@@ -1,6 +1,13 @@
-/* year report: each .yr-page is exactly one 105 x 187mm page, on screen and in the PDF */
+/*
+ * Year report, "a letter that arrived at night": each .yr-page is exactly one 400 x 712px page (9:16),
+ * on screen and in the PDF. Gold and pink are for navy only; text on the cream paper is always navy.
+ */
 .yr {
-  color: #2b2233;
+  --navy: #131932;
+  --gold: #d6b062;
+  --cream: #f5eedc;
+  --serif: "Nanum Myeongjo", "Batang", serif;
+  color: var(--cream);
   font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   font-size: 11.5pt;
   line-height: 1.7;
@@ -25,28 +32,39 @@
 }
 
 .yr-page {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 105mm;
-  height: 187mm;
+  width: 400px;
+  height: 712px;
   margin: 16px auto;
-  padding: 11mm 9mm 9mm;
+  padding: 10mm 9mm;
   overflow: hidden;
-  background: #fff;
+  background: var(--navy);
 }
 
 .yr-page > * {
+  position: relative;
+  z-index: 2;
   flex-shrink: 0;
+}
+
+.yr-page > .yr-sky {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .yr h1,
 .yr h2,
 .yr-sentence,
-.yr-page--ending p:first-child {
-  font-family: "Nanum Myeongjo", "Batang", serif;
-  font-weight: 700;
+.yr-ending {
+  font-family: var(--serif);
+  font-weight: 800;
   text-align: center;
   text-wrap: balance;
 }
@@ -56,8 +74,32 @@
   font-size: 10pt;
   font-weight: 600;
   line-height: 1.5;
+  letter-spacing: 0.3mm;
   text-align: center;
-  color: #5b3a86;
+  color: var(--gold);
+}
+
+/* the letter itself */
+.yr-paper {
+  box-sizing: border-box;
+  width: 100%;
+  color: var(--navy);
+  background: var(--cream);
+  border-radius: 2mm;
+  outline: 0.3mm solid var(--gold);
+  outline-offset: -2mm;
+}
+
+.yr-paper .yr-kicker {
+  color: var(--navy);
+}
+
+.yr-moon {
+  width: 14mm;
+}
+
+.yr-envelope {
+  width: 62mm;
 }
 
 .yr-page--cover,
@@ -66,14 +108,35 @@
   justify-content: safe center;
 }
 
+.yr-page--cover .yr-moon {
+  width: 24mm;
+  margin-bottom: 10mm;
+}
+
 .yr h1 {
-  margin: 5mm 0 8mm;
-  font-size: 24pt;
+  margin: 4mm 0 5mm;
+  font-size: 25pt;
   line-height: 1.4;
 }
 
 .yr-to {
   font-size: 13pt;
+}
+
+.yr-page--cover .yr-envelope {
+  margin-top: 18mm;
+}
+
+.yr-page--opening .yr-paper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14mm 5mm 17mm;
+}
+
+.yr-page--opening .yr-moon {
+  width: 10mm;
+  margin-bottom: 8mm;
 }
 
 .yr-letter {
@@ -82,11 +145,11 @@
 }
 
 .yr-letter + .yr-kicker {
-  margin-top: 18mm;
+  margin-top: 13mm;
 }
 
 .yr-sentence {
-  margin-top: 4mm !important;
+  margin-top: 3mm !important;
   font-size: 18pt;
   line-height: 1.6;
 }
@@ -122,7 +185,7 @@
 
 .yr-cards__overall span,
 .yr-cards__months span {
-  color: #5b3a86;
+  color: var(--gold);
 }
 
 .yr-cards__months {
@@ -147,61 +210,101 @@
   font-size: 8pt;
 }
 
-/* overall and month pages: the twelve month pages share one layout */
+/*
+ * Overall and month pages: title and card in the night sky, text on the letter below, with the card
+ * lying across the edge. The twelve month pages share one layout.
+ */
+.yr-page--reading {
+  --card: 56mm;
+  padding-bottom: 12mm;
+}
+
+.yr-page--month {
+  --card: 68mm;
+}
+
+.yr-page--reading::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: calc(22mm + var(--card));
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--cream);
+  border-top: 0.5mm solid var(--gold);
+}
+
 .yr-page--reading h2 {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 17mm;
+  height: 16mm;
   font-size: 15pt;
   line-height: 1.45;
 }
 
 .yr-page--reading img {
-  height: 60mm;
-  margin: 2mm 0 5mm;
+  height: var(--card);
+  margin: 1mm 0 5mm;
   border-radius: 2mm;
 }
 
-.yr-page--month img {
-  height: 68mm;
+.yr-page > .yr-mark {
+  position: absolute;
+  bottom: 4.5mm;
+  width: 5mm;
 }
 
 .yr-body {
   width: 100%;
+  color: var(--navy);
+}
+
+.yr-page--summary {
+  padding: 7mm 6mm;
 }
 
 .yr-page--summary h2 {
-  margin-bottom: 5mm;
+  margin-bottom: 3mm;
   font-size: 15pt;
 }
 
-.yr-page--summary ol {
-  width: 100%;
+.yr-page--summary .yr-paper {
+  padding: 5mm 7mm 6mm;
 }
 
 .yr-page--summary li {
   display: flex;
   gap: 3mm;
-  padding: 1.7mm 0;
-  border-bottom: 0.2mm solid #e4dcec;
+  padding: 1mm 0;
+  border-bottom: 0.2mm solid rgba(19, 25, 50, 0.18);
   line-height: 1.5;
 }
 
 .yr-page--summary li span {
   flex: 0 0 10mm;
   font-weight: 700;
-  color: #5b3a86;
 }
 
 .yr-page--summary .yr-body {
-  margin-top: 6mm;
+  margin-top: 4mm;
 }
 
-.yr-page--ending p:first-child {
-  margin-bottom: 5mm;
-  font-size: 15pt;
+.yr-page--ending .yr-moon {
+  width: 18mm;
+  margin-bottom: 12mm;
+}
+
+.yr-ending {
+  margin-bottom: 4mm !important;
+  font-size: 16pt;
+}
+
+.yr-page--ending .yr-envelope {
+  width: 40mm;
+  margin-top: 20mm;
 }
 
 /* a phone is narrower than the page */

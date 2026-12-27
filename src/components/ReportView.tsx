@@ -11,7 +11,9 @@ import type { CallClosing, CallScript, SessionInfo, YearReport } from "../lib/ty
 import "../styles/report.css";
 
 /** A tall page that fills a phone screen; only in effect while the report is open. */
-const pageRule = (margin: string) => `@page { size: 105mm 187mm; margin: ${margin}; }`;
+const PAGE_RULE = "@page { size: 105mm 187mm; margin: 8mm 7mm; }";
+/** 9:16 in whole pixels that are also whole print dots, so the page colour reaches every edge. */
+const YEAR_PAGE_RULE = "@page { size: 400px 712px; margin: 0; }";
 const THUMB_WIDTH = 240;
 const ELEMENT_STYLE = ["🔥", "💧", "🌬️", "🌱"];
 
@@ -101,7 +103,7 @@ export function ReportView({
   useEffect(() => {
     const style = document.createElement("style");
     // The year report lays out its own full pages, margins included.
-    style.textContent = pageRule(yearReport ? "0" : "8mm 7mm");
+    style.textContent = yearReport ? YEAR_PAGE_RULE : PAGE_RULE;
     document.head.appendChild(style);
     document.body.classList.add("report-open");
     return () => {
@@ -136,8 +138,10 @@ export function ReportView({
     onClose();
   }
 
-  function save() {
+  async function save() {
     finishEditing();
+    // A corrected word may need letters of the title font that are still loading.
+    await document.fonts.ready;
     const title = document.title;
     // Browsers suggest the page title as the PDF file name.
     document.title = `타로리딩_${name || "리포트"}_${session.date}`;
