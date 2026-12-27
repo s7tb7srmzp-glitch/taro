@@ -266,6 +266,14 @@ function formatCardLines(cards: CallCardLine[]): string {
 
 /** Extra reading instructions for spreads whose structure needs a specific comparison. */
 const CALL_SPREAD_GUIDANCE: Record<string, string[]> = {
+  "new-year-12": [
+    `이 배열은 신년운세(올해 총운 1장 + 1월~12월)입니다. 다음을 지켜주세요.`,
+    `- 카드 해석은 여러 달을 묶지 말고 "올해 총운" 문단 하나와 1월부터 12월까지 달마다 문단 하나씩`,
+    `  순서대로 쓰세요. 다른 곳의 문단 수나 글자 수 제한보다 이 규칙이 우선합니다.`,
+    `- 각 달 문단 첫 줄은 "N월 · 카드 이름", 다음 줄은 1~2문장(공백 포함 60~100자)으로 그 달의`,
+    `  흐름과 할 일을 짧게 쓰세요.`,
+    `- 마지막에 좋은 달과 조심할 달을 짚는 "종합" 문단을 덧붙이세요.`,
+  ],
   "two-choice": [
     `이 배열은 양자택일입니다. 질문 속 두 선택지를 A와 B로 보고 다음을 지켜주세요.`,
     `- A와 B 각각 "과정(가까운 미래 자리)"과 "결과(결과 자리)"를 따로 구분해서 읽으세요.`,
