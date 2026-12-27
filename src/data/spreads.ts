@@ -26,7 +26,7 @@ export interface SpreadTemplate {
 }
 
 /** A year spread: one card for the whole year, then January to December in rows of four. */
-function yearSpread(id: string, name: string, summary: string, overallLabel: string): SpreadTemplate {
+export function yearSpread(id: string, name: string, summary: string, overallLabel: string): SpreadTemplate {
   return {
     id,
     name,

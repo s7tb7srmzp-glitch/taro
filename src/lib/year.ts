@@ -1,7 +1,7 @@
 import type { SessionInfo } from "./types";
 
 /** Spreads with one overall card and twelve months. */
-const YEAR_SPREAD_IDS = new Set(["new-year-12", "new-year-money", "new-year-career"]);
+const YEAR_SPREAD_IDS = new Set(["new-year-12", "new-year-money", "new-year-career", "new-year-love"]);
 
 export function isYearSpread(spreadId: string): boolean {
   return YEAR_SPREAD_IDS.has(spreadId);

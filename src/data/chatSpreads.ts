@@ -1,11 +1,17 @@
 import { isYearSpread } from "../lib/year";
-import { SPREADS, type SpreadTemplate } from "./spreads";
+import { SPREADS, yearSpread, type SpreadTemplate } from "./spreads";
 
 /**
  * Spreads commonly used in general readings. They are offered in the chat-consultation mode only, on
  * top of the registered SPREADS; study mode's list is unchanged.
  */
 export const GENERAL_SPREADS: SpreadTemplate[] = [
+  yearSpread(
+    "new-year-love",
+    "신년 연애운 — 총운과 12개월",
+    "연애·애정운 총운 1장과 1~12월 흐름을 솔로, 썸, 연애 중, 기혼 등 지금 상태에 맞춰 본다.",
+    "연애 총운",
+  ),
   {
     id: "situation-advice",
     name: "상황·조언·결과 배열법",

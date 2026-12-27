@@ -19,6 +19,7 @@ import { COLOR_CARDS_BY_ID } from "../data/colorTarot";
 import { getApiKey } from "./settings";
 import { analyzeCardMix, cardMixPromptLines } from "./cardMix";
 import { readTextStream } from "./sse";
+import { LOVE_STATUS_JUDGMENT, loveStatusRules } from "./loveStatus";
 import { isYearSpread, targetYear, withoutThisYear } from "./year";
 
 const ANTHROPIC_MODEL = "claude-sonnet-5";
@@ -321,6 +322,7 @@ const CALL_SPREAD_GUIDANCE: Record<string, string[]> = {
   ],
   "new-year-money": yearGuidance("금전 총운", "금전(수입·지출·저축·투자에서 살필 점)"),
   "new-year-career": yearGuidance("직장 총운", "직장과 일(업무·인간관계·이직이나 취업·평가)"),
+  "new-year-love": [...yearGuidance("연애 총운", "연애와 애정"), ...loveStatusRules()],
   "two-choice": [
     `이 배열은 양자택일입니다. 질문 속 두 선택지를 A와 B로 보고 다음을 지켜주세요.`,
     `- A와 B 각각 "과정(가까운 미래 자리)"과 "결과(결과 자리)"를 따로 구분해서 읽으세요.`,
@@ -430,6 +432,7 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     `글자를 붙이지 마세요):`,
     ``,
     ...JUDGMENT_FORMAT,
+    ...(spreadId === "new-year-love" ? [LOVE_STATUS_JUDGMENT] : []),
     `===핵심결론===`,
     mix
       ? `(첫 답장 메시지: 4~5문장, 공백 포함 250~350자. 첫 문장은 사연에 대한 짧은 공감, 이어서 가장`
@@ -971,14 +974,14 @@ const CALL_REPLY_FORMAT = [
 ].join("\n");
 
 /**
- * Only the judgment part of the first answer, from the very same prompt. The reply is cut off right
- * after it, which keeps the story test cheap.
+ * Only the beginning of the first answer, from the very same prompt. The test pages use it: the reply
+ * is cut off at `maxTokens`, which keeps a test cheap.
  */
-export async function requestJudgment(session: CallSession): Promise<string> {
+export async function requestScriptStart(session: CallSession, maxTokens: number): Promise<CallScript> {
   const spread = requireSpread(session.spreadId);
   const prompt = buildCallScriptPrompt(session, session.spreadId, spread.name, buildCallCardLines(session, spread));
-  const { text } = await callWithRetry(requireApiKey(), [{ role: "user", content: prompt }], { fast: true, maxTokens: 700 });
-  return parseSections(text, SCRIPT_LABELS)?.["판단"] ?? "";
+  const { text } = await callWithRetry(requireApiKey(), [{ role: "user", content: prompt }], { fast: true, maxTokens });
+  return parseCallScript(text);
 }
 
 export async function requestCallScript(session: CallSession, onText?: CallOptions["onText"]): Promise<CallScript> {

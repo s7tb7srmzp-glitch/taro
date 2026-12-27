@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ALL_CARDS } from "../data/cards";
 import { CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
 import { TEST_STORIES, type TestStory } from "../data/testStories";
-import { requestJudgment } from "../lib/ai";
+import { requestScriptStart } from "../lib/ai";
 import { hasApiKey } from "../lib/settings";
 
 interface Result {
@@ -20,13 +20,14 @@ function sampleDraw(story: TestStory, index: number): Record<string, string> {
 
 async function judge(story: TestStory, index: number): Promise<Result> {
   try {
-    const text = await requestJudgment({
+    const script = await requestScriptStart({
       id: `story-${index}`,
       session: { querentName: "", question: story.story, date: "2026-12-27" },
       spreadId: story.spreadId,
       placements: sampleDraw(story, index),
       createdAt: "",
-    });
+    }, 700);
+    const text = script.judgment ?? "";
     const answer = text.match(/주인공\s*[:：]\s*(.+)/)?.[1].trim() ?? "";
     return { text, answer, passed: answer.replace(/^[[("'*\s]+/, "").startsWith(story.expected) };
   } catch (e) {

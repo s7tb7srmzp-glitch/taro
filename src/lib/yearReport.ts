@@ -3,6 +3,7 @@ import { cardCoreText } from "../data/cardCore";
 import type { SpreadTemplate } from "../data/spreads";
 import { parseSections, requireApiKey, runToCompletion, type ChatMessage } from "./ai";
 import type { SessionInfo, YearReport } from "./types";
+import { loveStatusRules } from "./loveStatus";
 import { targetYear } from "./year";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -12,10 +13,11 @@ const TOPICS: Record<string, string> = {
   "new-year-12": "한 해의 전반적인 운",
   "new-year-money": "돈과 살림의 운. 모든 카드를 돈과 관련지어 읽습니다",
   "new-year-career": "일과 직장의 운. 모든 카드를 일과 관련지어 읽습니다",
+  "new-year-love": "연애와 애정의 운. 모든 카드를 사랑과 관계에 관련지어 읽습니다",
 };
 
 export function reportTitle(spreadId: string, year: number): string {
-  const names: Record<string, string> = { "new-year-money": "금전운", "new-year-career": "직장운" };
+  const names: Record<string, string> = { "new-year-money": "금전운", "new-year-career": "직장운", "new-year-love": "연애운" };
   return `${year}년 ${names[spreadId] ?? "신년운세"}`;
 }
 
@@ -91,6 +93,7 @@ function buildPrompt(
     `주제: ${TOPICS[spread.id] ?? TOPICS["new-year-12"]}.`,
     `내담자의 사연: ${session.question.trim() || "(없음)"}`,
     `사연에 고민이 있으면 그 고민에 닿게 쓰되 내용을 옮겨 적지 마세요. 건강이나 마음 상태는 언급하지 마세요.`,
+    ...(spread.id === "new-year-love" ? [``, ...loveStatusRules()] : []),
     ``,
     `카드 (자리: 카드 — 뜻 (방향)). 주인공은 모두 내담자이고, 뜻과 방향은 상담사가 정한 기준이라 벗어나면 안 됩니다:`,
     ...cards,
@@ -133,7 +136,7 @@ function buildPrompt(
     `- 카드 이름이나 그림, 상징, 뜻을 설명하지 않습니다. "카드"라는 말도 쓰지 않습니다.`,
     `- 질문하지 않습니다. 위로하려고 흔한 말을 덧붙이지 않습니다.`,
     `- "올해", "균형", "흐름"을 쓰지 않습니다. 해는 "${year}년"이나 "이 해"로 씁니다.`,
-    `- 내담자의 직업, 가족, 연인, 형편, 진로를 짐작하지 않습니다. 있었는지 모르는 일을 사실처럼 쓰지 않습니다.`,
+    `- 사연에 없는 직업, 가족, 연인, 형편, 진로를 짐작하지 않습니다. 있었는지 모르는 일을 사실처럼 쓰지 않습니다.`,
     `- 총운에서 특정한 달을 말하지 않고, 한 달의 글에서 다른 달을 말하지 않습니다. 앞 달에 무언가를 했다고`,
     `  전제하지 않습니다.`,
     `- 총운의 문장을 달마다 되풀이해 붙이지 않습니다. 총운과의 연결은 뜻으로만 드러냅니다.`,
