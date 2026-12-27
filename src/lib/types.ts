@@ -233,7 +233,8 @@ export interface YearReport {
   year: number;
   /** The draw this text was written for (see drawKey). */
   draw: string;
-  /** Who the report is addressed to, and the greeting before the reading; absent until edited. */
+  /** Cover title, who the report is addressed to, and the greeting before the reading; absent until edited. */
+  title?: string;
   to?: string;
   letter?: string;
   /** The year in one sentence. */

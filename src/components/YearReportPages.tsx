@@ -43,6 +43,7 @@ export function YearReportPages({
   const lastOverflow = useRef("");
   const name = session.querentName.trim();
   const { year } = report;
+  const title = report.title ?? reportTitle(spreadId, year);
   const to = report.to ?? (name ? `${name}님께` : "당신께");
   const letter =
     report.letter ??
@@ -87,7 +88,7 @@ export function YearReportPages({
       <Page name="표지" kind="cover">
         <Crescent className="yr-moon" />
         <p className="yr-kicker">밤편지타로</p>
-        <h1>{reportTitle(spreadId, year)}</h1>
+        <h1 {...edit(title, (text) => ({ title: text }))}>{title}</h1>
         <p className="yr-to" {...edit(to, (text) => ({ to: text }))}>
           {to}
         </p>

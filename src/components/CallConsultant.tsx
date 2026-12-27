@@ -381,8 +381,8 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
         setReportProgress,
       );
       if (currentCallRef.current !== callId) return;
-      // Who it is addressed to and the greeting are the counselor's own words; a rewrite keeps them.
-      setYearReport({ ...written, to: yearReport?.to, letter: yearReport?.letter });
+      // The cover and the greeting are the counselor's own words; a rewrite keeps them.
+      setYearReport({ ...written, title: yearReport?.title, to: yearReport?.to, letter: yearReport?.letter });
       setSaved(false);
       setShowReport(true);
     } catch (e) {
