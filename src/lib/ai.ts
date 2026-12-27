@@ -341,11 +341,21 @@ const CALL_SPREAD_GUIDANCE: Record<string, string[]> = {
   ],
 };
 
+/** For lines the client could send to the other person. */
+export const SAMPLE_WORDS_RULES = [
+  `- 상대에게 건넬 말을 예로 들 때는 사람들이 메신저에서 실제로 쓰는 말만 쓰세요. 평소 안부("오늘 많이 바빴어요?")나`,
+  `  날과 할 일이 있는 제안("토요일에 점심 같이 먹을래요?")이 좋습니다. "연락하는 시간이 기다려져요"처럼 꾸민`,
+  `  고백조는 쓰지 마세요.`,
+  `- "가볍게 물어보세요", "자연스럽게 표현하세요"로 끝내지 말고, 뭐라고 하면 되는지와 상대가 흐리게 답했을 때`,
+  `  어떻게 할지까지 보여 주세요.`,
+];
+
 const CHAT_WRITING_RULES = [
   `채팅 문장 원칙:`,
   `- 내담자가 휴대폰 채팅창에서 읽는 글입니다. 해요체 존댓말로, 한 문장을 짧게 쓰세요.`,
   `- 어려운 타로 용어는 풀어서 쓰고, 한 메시지에 한 가지 이야기만 담으세요.`,
   `- 말로 할 때 쓰는 추임새, 괄호 설명, 이모지, 상담사에게 하는 지시는 메시지에 넣지 마세요.`,
+  ...SAMPLE_WORDS_RULES,
 ];
 
 /** Decide first, then write. Kept out of the messages, so the client never sees it. */
@@ -439,8 +449,8 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
       ? [
           ...yearAnswerRules(spread, session.placements),
           `- 핵심결론에서 공감 한 문장 다음에 바로 이 답을 달 이름과 함께 말하세요. 원소 이야기는 그 뒤에 한 문장만.`,
-          `- 상세설명의 맨 앞, 총운보다 먼저 "질문에 대한 답" 문단(첫 줄은 "질문에 대한 답", 다음 줄부터 4~6문장)을`,
-          `  쓰세요. "종합"과 "조언"의 달도 이 답과 똑같아야 합니다.`,
+          `- 상세설명의 맨 앞, 총운보다 먼저 "질문에 대한 답" 문단(첫 줄은 "질문에 대한 답", 다음 줄부터 5~7문장)을`,
+          `  쓰세요. "종합"은 열두 달을 이어지는 이야기로 묶고, "종합"과 "조언"의 달도 이 답과 똑같아야 합니다.`,
           ``,
         ]
       : []),
@@ -450,6 +460,9 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     ``,
     ...JUDGMENT_FORMAT,
     ...(spreadId === "new-year-love" ? [LOVE_STATUS_JUDGMENT] : []),
+    ...(isYearSpread(spreadId)
+      ? [`한 해의 이야기: (열두 달을 서너 대목으로 묶어 한 줄로)`, `정해지는 때: (몇 월쯤, 그대로 두면 어느 쪽으로)`]
+      : []),
     `===핵심결론===`,
     mix
       ? `(첫 답장 메시지: 4~5문장, 공백 포함 250~350자. 첫 문장은 사연에 대한 짧은 공감, 이어서 가장`

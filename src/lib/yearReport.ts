@@ -1,7 +1,7 @@
 import { CARDS_BY_ID } from "../data/cards";
 import { cardCoreText } from "../data/cardCore";
 import type { SpreadTemplate } from "../data/spreads";
-import { parseSections, requireApiKey, runToCompletion, type ChatMessage } from "./ai";
+import { SAMPLE_WORDS_RULES, parseSections, requireApiKey, runToCompletion, type ChatMessage } from "./ai";
 import type { SessionInfo, YearReport } from "./types";
 import { loveStatusRules } from "./loveStatus";
 import { targetYear } from "./year";
@@ -111,6 +111,7 @@ function buildPrompt(
     `- 카드의 뜻과 어긋나는 부분이 있으면 카드의 뜻을 따릅니다.`,
     ``,
     ...yearAnswerRules(spread, placements),
+    ...SAMPLE_WORDS_RULES,
     `- 채팅의 "질문에 대한 답"과 달, 방향, 방법이 똑같아야 합니다. 달 문단에서 권하는 것도 이 답과 어긋나지 않게 합니다.`,
     ``,
     `쓰는 순서:`,
@@ -162,7 +163,7 @@ function buildPrompt(
     `===질문한마디===`,
     `(질문에 대한 답을 한 문장으로. 누가 언제인지가 보이게, 25자 안팎, 마침표 없이. 예: "먼저 말하기 좋은 때는 5월")`,
     `===질문답===`,
-    `(4~6문장, 한 문단, ${MAX_LENGTH.answer}자 이내. 달 이름을 분명히 씁니다. 여기서만 여러 달을 함께 말하고, 실제로 할 수 있는`,
+    `(5~7문장, 한 문단, ${MAX_LENGTH.answer}자 이내. 달 이름을 분명히 씁니다. 여기서만 여러 달을 함께 말하고, 실제로 할 수 있는`,
     ` 말이나 행동을 하나 넣어도 됩니다)`,
     `===질문달===`,
     `(답에서 권한 가장 좋은 달과 그다음 달. "5월, 9월"처럼 최대 두 개)`,
@@ -212,7 +213,7 @@ function checkText(text: string): string[] {
 }
 
 /** Characters that still fit on the page with room to spare (see year-report.css). */
-const MAX_LENGTH = { overall: 250, month: 210, closing: 120, answer: 230 };
+const MAX_LENGTH = { overall: 250, month: 210, closing: 120, answer: 250 };
 
 function checkLength(text: string, min: number, max: number, characters: number): string[] {
   if (!text.trim()) return [];
@@ -277,7 +278,7 @@ export function checkReport(report: YearReport): ReportIssue[] {
             label: "질문답",
             problems: [
               ...checkText(report.answer.body),
-              ...checkLength(report.answer.body, 4, 6, MAX_LENGTH.answer),
+              ...checkLength(report.answer.body, 4, 7, MAX_LENGTH.answer),
               ...(/\d{1,2}월/.test(report.answer.body) ? [] : ["언제가 좋은지 달이 없어요"]),
             ],
           },
