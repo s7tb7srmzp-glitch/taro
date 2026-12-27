@@ -68,7 +68,7 @@ const PIP_NUMBER_NAMES: [string, string][] = [
 
 const CARDS_BASE = `${import.meta.env.BASE_URL}cards/`;
 /** Bump when the artwork changes: file names stay the same, so browsers would keep showing the old images. */
-const ART_VERSION = "?v=nightletter2";
+const ART_VERSION = "?v=nightletter3";
 
 const majorCards: CardDef[] = MAJOR_NAMES.map(([nameKo, nameEn], number) => ({
   id: `major-${String(number).padStart(2, "0")}`,
