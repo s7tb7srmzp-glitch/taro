@@ -101,4 +101,35 @@ export const TEST_STORIES: TestStory[] = [
     story: "2027년 한 해가 저에게 어떤 해가 될지 궁금해요.",
     expected: "내담자",
   },
+  // Added after the first run, so a fix for its misses is also measured on stories it wasn't made for.
+  {
+    topic: "가족",
+    spreadId: "three-card",
+    story: "언니와 이사 문제로 다툰 뒤 한 달째 말을 안 해요. 언니가 먼저 풀 생각이 있을까요?",
+    expected: "상대방",
+  },
+  {
+    topic: "친구, 내 선택",
+    spreadId: "three-card",
+    story: "오래된 친구와 크게 다퉜어요. 제가 먼저 사과하는 게 좋을지 시간을 두는 게 좋을지 고민돼요.",
+    expected: "내담자",
+  },
+  {
+    topic: "소개팅",
+    spreadId: "three-card",
+    story: "소개로 두 번 만난 사람이 있는데 답장이 하루씩 늦어요. 저한테 관심이 있는 걸까요?",
+    expected: "상대방",
+  },
+  {
+    topic: "고백",
+    spreadId: "three-card",
+    story: "좋아하는 사람이 생겼어요. 거절당할까 봐 무서운데 제가 지금 고백해도 괜찮을까요?",
+    expected: "내담자",
+  },
+  {
+    topic: "대출 심사",
+    spreadId: "three-card",
+    story: "가게를 넓히려고 은행에 대출을 신청했어요. 서류는 다 냈고 심사 중이에요. 승인이 날까요?",
+    expected: "평가하는 쪽",
+  },
 ];
