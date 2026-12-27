@@ -16,7 +16,8 @@ const MOVES: { name: string; directions: string[] }[] = [
     name: "상대나 바깥에서 다가오는 달",
     directions: ["밖에서 주인공에게", "과거에서 주인공에게", "밖에서 돌아오길 기다려요"],
   },
-  { name: "서로 가까워지거나 일이 빨라지는 달", directions: ["서로 오가요", "빠르게 움직여요"] },
+  { name: "서로 가까워지는 달", directions: ["서로 오가요"] },
+  { name: "내 뜻과 상관없이 일이 빨라지는 달", directions: ["밖에서 빠르게 밀려와요"] },
   {
     name: "서두르지 않는 것이 나은 달",
     directions: [

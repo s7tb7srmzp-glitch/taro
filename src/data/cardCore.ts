@@ -68,7 +68,7 @@ export const CARD_CORE: Record<string, CardCore> = {
   // 완즈 7
   "pip-wands-07": { meaning: "밀려오는 압박에 맞서 자기 자리를 지켜요", direction: "밖의 압박에 맞서요" },
   // 완즈 8
-  "pip-wands-08": { meaning: "일이 빠르게 진행되고 소식이 날아와요", direction: "빠르게 움직여요" },
+  "pip-wands-08": { meaning: "내 뜻과 상관없이 일이 빠르게 진행돼요", direction: "밖에서 빠르게 밀려와요" },
   // 완즈 9
   "pip-wands-09": { meaning: "지쳤지만 경계하며 끝까지 버텨요", direction: "자기 자리에서" },
   // 완즈 10
