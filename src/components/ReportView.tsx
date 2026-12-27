@@ -150,9 +150,7 @@ export function ReportView({
   }
 
   const editable = { contentEditable: true, suppressContentEditableWarning: true } as const;
-  const issues = yearReport
-    ? [...checkReport(yearReport), ...overflow.map((page) => ({ label: page, problems: ["글이 길어 한 쪽에 다 들어가지 않아요"] }))]
-    : [];
+  const issues = yearReport ? checkReport(yearReport) : [];
   const thumb = ({ card }: Placed) => thumbs[card.id] && <img key={card.id} src={thumbs[card.id]} alt={card.nameKo} />;
   const ending = closing
     ? [closing.punchline, closing.considerations, closing.closingLine].filter(Boolean)
@@ -178,6 +176,11 @@ export function ReportView({
             ? "고친 글은 이 상담에 남아요. 계속 보관하려면 상담 화면에서 저장을 누르세요."
             : "고친 글은 이 창을 닫으면 사라져요."}
         </p>
+        {overflow.length > 0 && (
+          <p className="report-overflow" role="alert">
+            ⚠️ {overflow.join(", ")} 쪽의 글이 넘쳐요. 이대로 저장하면 끝이 잘리니 글을 줄여 주세요.
+          </p>
+        )}
         {issues.length > 0 && (
           <details className="report-issues">
             <summary>다시 볼 곳이 {issues.length}군데 있어요</summary>

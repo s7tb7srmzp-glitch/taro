@@ -123,7 +123,7 @@ function buildPrompt(
     ``,
     `문장 규칙:`,
     `- 차분한 "~해요"체. 쉬운 말로 짧게 쓰고 비유는 한 편에 하나까지만 씁니다.`,
-    `- 총운 5~6문장, 각 달 4~5문장. 달마다 분량을 비슷하게 맞춥니다.`,
+    `- 총운 5~6문장(공백 포함 200~${MAX_LENGTH.overall}자), 각 달 4~5문장(150~${MAX_LENGTH.month}자). 한 쪽에 들어가야 하니 넘기지 마세요.`,
     `- 한 방향으로 분명하게 말합니다. "그런 사람을 만나거나 스스로 그렇게 된다"처럼 두 갈래로 쓰지 않습니다.`,
     `- "~수 있어요", "~보여요", "~것 같아요"는 한 편에 모두 합쳐 한 번까지만 씁니다. 사건이나 소식을`,
     `  말하는 문장에 그 한 번을 씁니다. 나머지는 느낌이나 어울리는 태도를 말합니다.`,
@@ -156,7 +156,7 @@ function buildPrompt(
     `(4~5문장, 한 문단. "1월"이 한 번은 나오게)`,
     `(2월부터 12월까지 같은 형식으로 이어서)`,
     `===맺는말===`,
-    `(이 해를 다 읽은 사람에게 건네는 마지막 말 1~2문장. 달을 하나씩 늘어놓거나 총운을 되풀이하지 않기)`,
+    `(이 해를 다 읽은 사람에게 건네는 마지막 말 1~2문장, ${MAX_LENGTH.closing}자 이내. 달을 하나씩 늘어놓거나 총운을 되풀이하지 않기)`,
   ].join("\n");
 }
 
@@ -186,9 +186,16 @@ function checkText(text: string): string[] {
   return found;
 }
 
-function checkLength(text: string, min: number, max: number): string[] {
+/** Characters that still fit on the page with room to spare (see year-report.css). */
+const MAX_LENGTH = { overall: 250, month: 210, closing: 120 };
+
+function checkLength(text: string, min: number, max: number, characters: number): string[] {
+  if (!text.trim()) return [];
   const sentences = count(text, /[.!](?=\s|$)/g);
-  return text.trim() && (sentences < min || sentences > max) ? [`${sentences}문장이에요 (${min}~${max}문장이 알맞아요)`] : [];
+  return [
+    ...(sentences < min || sentences > max ? [`${sentences}문장이에요 (${min}~${max}문장이 알맞아요)`] : []),
+    ...(text.length > characters ? [`${text.length}자로 길어요 (${characters}자까지)`] : []),
+  ];
 }
 
 /** Sentence endings that make the months read like one filled-in form, and how many months may share each. */
@@ -233,7 +240,7 @@ export function checkReport(report: YearReport): ReportIssue[] {
       label: "총운",
       problems: [
         ...checkText(report.overall),
-        ...checkLength(report.overall, 5, 6),
+        ...checkLength(report.overall, 5, 6, MAX_LENGTH.overall),
         ...(/(^|[^0-9])\d{1,2}월/.test(report.overall) ? ["특정한 달을 말하고 있어요"] : []),
       ],
     },
@@ -246,14 +253,14 @@ export function checkReport(report: YearReport): ReportIssue[] {
           label: `${i + 1}월`,
           problems: [
             ...checkText(body),
-            ...checkLength(body, 4, 5),
+            ...checkLength(body, 4, 5, MAX_LENGTH.month),
             ...repeats[i],
             ...(others || /지난달|앞 달|저번 달/.test(body) ? ["다른 달을 말하고 있어요"] : []),
           ],
         },
       ];
     }),
-    { label: "맺는말", problems: [...checkText(report.closing), ...checkLength(report.closing, 1, 2)] },
+    { label: "맺는말", problems: [...checkText(report.closing), ...checkLength(report.closing, 1, 2, MAX_LENGTH.closing)] },
   ];
   return issues.filter((issue) => issue.problems.length > 0);
 }

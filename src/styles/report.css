@@ -19,6 +19,12 @@
   background: #1b1420;
 }
 
+.report-toolbar .report-overflow {
+  color: #ffb648;
+  font-weight: 700;
+  opacity: 1;
+}
+
 .report-issues {
   width: 100%;
   max-width: 420px;
