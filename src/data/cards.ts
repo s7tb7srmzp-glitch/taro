@@ -67,6 +67,8 @@ const PIP_NUMBER_NAMES: [string, string][] = [
 ];
 
 const CARDS_BASE = `${import.meta.env.BASE_URL}cards/`;
+/** Bump when the artwork changes: file names stay the same, so browsers would keep showing the old images. */
+const ART_VERSION = "?v=nightletter2";
 
 const majorCards: CardDef[] = MAJOR_NAMES.map(([nameKo, nameEn], number) => ({
   id: `major-${String(number).padStart(2, "0")}`,
@@ -74,7 +76,7 @@ const majorCards: CardDef[] = MAJOR_NAMES.map(([nameKo, nameEn], number) => ({
   nameEn,
   arcana: "major",
   number,
-  imagePath: `${CARDS_BASE}major-${String(number).padStart(2, "0")}.jpg`,
+  imagePath: `${CARDS_BASE}major-${String(number).padStart(2, "0")}.jpg${ART_VERSION}`,
 }));
 
 const courtCards: CardDef[] = SUITS.flatMap(({ suit, nameKo: suitKo, nameEn: suitEn }) =>
@@ -85,7 +87,7 @@ const courtCards: CardDef[] = SUITS.flatMap(({ suit, nameKo: suitKo, nameEn: sui
     arcana: "court" as Arcana,
     suit,
     rank,
-    imagePath: `${CARDS_BASE}court-${suit}-${rank}.jpg`,
+    imagePath: `${CARDS_BASE}court-${suit}-${rank}.jpg${ART_VERSION}`,
   })),
 );
 
@@ -97,7 +99,7 @@ const pipCards: CardDef[] = SUITS.flatMap(({ suit, nameKo: suitKo, nameEn: suitE
     arcana: "pip" as Arcana,
     suit,
     number: idx + 1,
-    imagePath: `${CARDS_BASE}pip-${suit}-${String(idx + 1).padStart(2, "0")}.jpg`,
+    imagePath: `${CARDS_BASE}pip-${suit}-${String(idx + 1).padStart(2, "0")}.jpg${ART_VERSION}`,
   })),
 );
 
