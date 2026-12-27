@@ -1,7 +1,7 @@
 import type { CallFollowReading } from "../lib/types";
 import { CARDS_BY_ID } from "../data/cards";
 import { COLOR_CARDS_BY_ID } from "../data/colorTarot";
-import { CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
+import { CHAT_SPREADS_BY_ID, chatSpread } from "../data/chatSpreads";
 import { ChatMessages, CopyButton } from "./ChatMessages";
 import { CallCardStrip } from "./CallCardStrip";
 import { CardFace } from "./CardFace";
@@ -50,7 +50,7 @@ export function CallReadingNav({ initialQuestion, readings, selectedId, onSelect
 
 /** A past follow-up reading: its cards (in its own spread) and the result, read-only. */
 export function CallFollowReadingView({ reading }: { reading: CallFollowReading }) {
-  const spread = reading.kind === "spread" && reading.spreadId ? CHAT_SPREADS_BY_ID[reading.spreadId] : undefined;
+  const spread = reading.kind === "spread" ? chatSpread(reading.spreadId, reading.positionNames) : undefined;
   return (
     <div className="call-reading call-follow-reading">
       <p className="call-follow-reading__meta">

@@ -766,6 +766,22 @@ h2 {
   font-size: 0.9rem;
 }
 
+.position-names {
+  margin-top: 14px;
+}
+
+.position-names__title {
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.position-names__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
 .chat-messages {
   list-style: none;
   margin: 8px 0 0;

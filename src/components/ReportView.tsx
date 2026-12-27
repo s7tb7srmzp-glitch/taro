@@ -249,7 +249,7 @@ export function ReportView({
             {placed.map((p) => (
               <li key={p.position.id}>
                 {thumb(p)}
-                <span className="report-grid__pos">{shortLabel(spread.id, p.position.id, p.position.label)}</span>
+                <span className="report-grid__pos">{shortLabel(spread.id, p.position)}</span>
                 <span className="report-grid__name">{p.card.nameKo}</span>
               </li>
             ))}

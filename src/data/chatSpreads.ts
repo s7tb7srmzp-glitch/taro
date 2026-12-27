@@ -136,8 +136,30 @@ function renameYearLabels(spread: SpreadTemplate): SpreadTemplate {
   };
 }
 
-export const CHAT_SPREADS: SpreadTemplate[] = [...SPREADS.map(renameYearLabels), ...GENERAL_SPREADS];
+/** The three-card spread, whose positions are named for each story. */
+export const NAMED_SPREAD_ID = "three-card";
 
-export const CHAT_SPREADS_BY_ID: Record<string, SpreadTemplate> = Object.fromEntries(
-  CHAT_SPREADS.map((s) => [s.id, s]),
-);
+function describeNamedSpread(spread: SpreadTemplate): SpreadTemplate {
+  if (spread.id !== NAMED_SPREAD_ID) return spread;
+  return { ...spread, name: "쓰리 카드", summary: "세 자리를 사연에 맞게 정해서 보는 3장 배열. 과거·현재·미래로도 볼 수 있다." };
+}
+
+const ALL_SPREADS = [...SPREADS.map(renameYearLabels).map(describeNamedSpread), ...GENERAL_SPREADS];
+
+/** Situation, advice, outcome is now one way to name the three-card spread; the id stays for saved consultations. */
+export const CHAT_SPREADS: SpreadTemplate[] = ALL_SPREADS.filter((s) => s.id !== "situation-advice");
+
+export const CHAT_SPREADS_BY_ID: Record<string, SpreadTemplate> = Object.fromEntries(ALL_SPREADS.map((s) => [s.id, s]));
+
+/** A chat spread with the counselor's own position names, when they gave some. A blank name keeps the usual one. */
+export function chatSpread(spreadId: string | null | undefined, names?: string[]): SpreadTemplate | undefined {
+  const spread = spreadId ? CHAT_SPREADS_BY_ID[spreadId] : undefined;
+  if (!spread || spread.id !== NAMED_SPREAD_ID || !names?.some((n) => n.trim())) return spread;
+  return {
+    ...spread,
+    positions: spread.positions.map((p, i) => {
+      const name = names[i]?.trim();
+      return name ? { ...p, label: name, named: true } : p;
+    }),
+  };
+}

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SpreadPicker } from "./SpreadPicker";
-import { CHAT_SPREADS, CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
+import { PositionNames } from "./PositionNames";
+import { CHAT_SPREADS, CHAT_SPREADS_BY_ID, NAMED_SPREAD_ID } from "../data/chatSpreads";
 import { requestSpreadRecommendations, type SpreadRecommendation } from "../lib/ai";
 import type { SessionInfo } from "../lib/types";
 
@@ -9,17 +10,39 @@ interface ChatSetupProps {
   onSessionChange: (session: SessionInfo) => void;
   spreadId: string | null;
   onSelectSpread: (id: string) => void;
+  positionNames: string[] | undefined;
+  onPositionNames: (names: string[]) => void;
   apiKeyPresent: boolean;
 }
 
 const RANK_TEXT = ["가장 잘 맞아요", "가볍고 빠르게", "더 깊게"];
 
 /** Before the reading: the client's story, three suggested spreads, or a manual pick. */
-export function ChatSetup({ session, onSessionChange, spreadId, onSelectSpread, apiKeyPresent }: ChatSetupProps) {
+export function ChatSetup({
+  session,
+  onSessionChange,
+  spreadId,
+  onSelectSpread,
+  positionNames,
+  onPositionNames,
+  apiKeyPresent,
+}: ChatSetupProps) {
   const [recommendations, setRecommendations] = useState<SpreadRecommendation[]>([]);
   const [recommendedFor, setRecommendedFor] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /** The names as the app last suggested them; the counselor's own wording is never overwritten. */
+  const suggestedRef = useRef<string[] | undefined>(undefined);
+  const namesRef = useRef(positionNames);
+  namesRef.current = positionNames;
+  const openRef = useRef(true);
+  useEffect(() => {
+    openRef.current = true;
+    return () => {
+      openRef.current = false;
+    };
+  }, []);
 
   const story = session.question.trim();
   const stale = recommendations.length > 0 && recommendedFor !== story;
@@ -30,7 +53,15 @@ export function ChatSetup({ session, onSessionChange, spreadId, onSelectSpread, 
     setLoading(true);
     setError(null);
     try {
-      setRecommendations(await requestSpreadRecommendations(story));
+      const { spreads, positionNames: suggested } = await requestSpreadRecommendations(story);
+      if (!openRef.current) return;
+      setRecommendations(spreads);
+      const now = namesRef.current;
+      const untouched = !now?.some((n) => n.trim()) || now === suggestedRef.current;
+      if (suggested && untouched) {
+        suggestedRef.current = suggested;
+        onPositionNames(suggested);
+      }
       setRecommendedFor(story);
     } catch (e) {
       setError(e instanceof Error ? e.message : "추천 중 오류가 발생했어요.");
@@ -122,6 +153,9 @@ export function ChatSetup({ session, onSessionChange, spreadId, onSelectSpread, 
           <p className="chat-selected">
             선택한 배열법: <strong>{selected.name}</strong> ({selected.positions.length}장)
           </p>
+        )}
+        {spreadId === NAMED_SPREAD_ID && (
+          <PositionNames names={positionNames} onChange={onPositionNames} story={story} apiKeyPresent={apiKeyPresent} />
         )}
       </section>
     </>

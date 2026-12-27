@@ -1,3 +1,5 @@
+import type { SpreadPosition } from "./spreads";
+
 /**
  * Display-only short names for spread positions. The long `label` in spreads.ts is still what the
  * AI prompts and the card picker header use; these only shorten what is drawn under each card.
@@ -120,8 +122,9 @@ const SHORT_LABELS: Record<string, Record<string, string>> = {
   },
 };
 
-export function shortLabel(spreadId: string, positionId: string, fallback: string): string {
-  return SHORT_LABELS[spreadId]?.[positionId] ?? fallback;
+export function shortLabel(spreadId: string, position: SpreadPosition): string {
+  if (position.named) return position.label;
+  return SHORT_LABELS[spreadId]?.[position.id] ?? position.label;
 }
 
 /** Where the label sits relative to its card; defaults to "below". */

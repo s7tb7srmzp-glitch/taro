@@ -14,7 +14,7 @@ import { CallComposer } from "./CallComposer";
 import { CallFollowUp } from "./CallFollowUp";
 import { CallClosingPanel } from "./CallClosingPanel";
 import { SettingsPanel } from "./SettingsPanel";
-import { CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
+import { CHAT_SPREADS_BY_ID, chatSpread } from "../data/chatSpreads";
 import type {
   CallClosing,
   CallExtraCard,
@@ -124,6 +124,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     date: todayIso(),
   });
   const [spreadId, setSpreadId] = useState<string | null>(null);
+  const [positionNames, setPositionNames] = useState<string[] | undefined>(undefined);
   const [placements, setPlacements] = useState<Record<string, string>>({});
   const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
 
@@ -170,7 +171,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   const [backupStatusIsError, setBackupStatusIsError] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const spread = spreadId ? CHAT_SPREADS_BY_ID[spreadId] : null;
+  const spread = useMemo(() => chatSpread(spreadId, positionNames) ?? null, [spreadId, positionNames]);
   const usedCardIds = useMemo(
     () => new Set([...Object.values(placements), ...extraCards.map((x) => x.cardId)]),
     [placements, extraCards],
@@ -208,7 +209,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     if (step !== "live" || !spreadId) return;
     saveCallDraft({ call: buildSession(), saved });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, callId, session, spreadId, placements, script, reactions, extraCards, facts, closing, extraFlow, extraLog, followReadings, yearReport, counselorNotes, myQuestions, saved]);
+  }, [step, callId, session, spreadId, positionNames, placements, script, reactions, extraCards, facts, closing, extraFlow, extraLog, followReadings, yearReport, counselorNotes, myQuestions, saved]);
 
   useEffect(() => {
     if (!scrollToReplyRef.current) return;
@@ -261,6 +262,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setCallId(newId("call"));
     setSession({ querentName: "", question: "", date: todayIso() });
     setSpreadId(null);
+    setPositionNames(undefined);
     setPlacements({});
     setScript(null);
     setReactions([]);
@@ -289,6 +291,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setCallId(s.id);
     setSession(s.session);
     setSpreadId(s.spreadId);
+    setPositionNames(s.positionNames);
     setPlacements(s.placements);
     setScript(s.script ?? null);
     setReactions(s.reactions ?? []);
@@ -359,6 +362,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       id: callId,
       session,
       spreadId: spreadId!,
+      positionNames,
       placements,
       script: script ?? undefined,
       reactions,
@@ -619,7 +623,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     const flow = extraFlowRef.current;
     if (!flow || flow.spreadId === id) return;
     // Positions belong to one spread, so cards placed on another spread can't carry over.
-    editFlow({ spreadId: id, placements: {} });
+    editFlow({ spreadId: id, positionNames: undefined, placements: {} });
   }
 
   /** Tapping a picked color removes it; tapping another when full replaces the last one. */
@@ -734,7 +738,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
         question,
         purpose: flow.purpose || undefined,
         ...(flow.kind === "spread"
-          ? { spreadId: flow.spreadId, placements: { ...(flow.placements ?? {}) } }
+          ? { spreadId: flow.spreadId, positionNames: flow.positionNames, placements: { ...(flow.placements ?? {}) } }
           : flow.kind === "color"
             ? { colorIds: [...(flow.colorIds ?? [])] }
             : { cardIds: [...flow.cardIds] }),
@@ -852,6 +856,8 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
           onSessionChange={setSession}
           spreadId={spreadId}
           onSelectSpread={setSpreadId}
+          positionNames={positionNames}
+          onPositionNames={setPositionNames}
           apiKeyPresent={apiKeyPresent}
         />
 
@@ -1037,6 +1043,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
             <div ref={extraFlowElRef}>
               {extraFlow && (
                 <CallFollowFlow
+                  story={session.question}
                   flow={extraFlow}
                   preview={preview}
                   usedCardIds={usedCardIds}

@@ -5,17 +5,20 @@ import { SpreadPicker } from "./SpreadPicker";
 import { StreamPreview } from "./StreamPreview";
 import { ColorPicker } from "./ColorPicker";
 import { CARDS_BY_ID } from "../data/cards";
-import { CHAT_SPREADS, CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
+import { PositionNames } from "./PositionNames";
+import { CHAT_SPREADS, NAMED_SPREAD_ID, chatSpread } from "../data/chatSpreads";
 import type { ExtraCardFlow, FollowReadingKind } from "../lib/types";
 import { flowMissingSlots } from "../lib/followReading";
 
 interface CallFollowFlowProps {
   flow: ExtraCardFlow;
+  /** The story the consultation started from. */
+  story: string;
   /** The reading as written so far, while interpreting. */
   preview: string;
   /** Cards already on the table (spread + earlier supplements), greyed out for supplement picks. */
   usedCardIds: Set<string>;
-  onEdit: (patch: Partial<Pick<ExtraCardFlow, "question" | "count" | "kind">>) => void;
+  onEdit: (patch: Partial<Pick<ExtraCardFlow, "question" | "count" | "kind" | "positionNames">>) => void;
   onSelectSpread: (spreadId: string) => void;
   onToggleColor: (colorId: string) => void;
   /** Supplement: start (or resume) picking cards. */
@@ -60,6 +63,7 @@ function statusText(flow: ExtraCardFlow): string {
  */
 export function CallFollowFlow({
   flow,
+  story,
   preview,
   usedCardIds,
   onEdit,
@@ -78,7 +82,7 @@ export function CallFollowFlow({
   const busy = flow.status === "interpreting";
   const locked = busy || flow.status === "selecting";
   const hasQuestion = flow.question.trim().length > 0;
-  const spread = flow.spreadId ? CHAT_SPREADS_BY_ID[flow.spreadId] : undefined;
+  const spread = chatSpread(flow.spreadId, flow.positionNames);
   const placements = flow.placements ?? {};
   const placedCount = Object.keys(placements).length;
   const missing = flowMissingSlots(flow);
@@ -223,6 +227,14 @@ export function CallFollowFlow({
           )}
           {flow.kind === "spread" && spread && hasQuestion && !changingSpread && (
             <div className="call-follow-spread">
+              {spread.id === NAMED_SPREAD_ID && placedCount === 0 && !locked && (
+                <PositionNames
+                  names={flow.positionNames}
+                  onChange={(positionNames) => onEdit({ positionNames })}
+                  story={`${story}\n\n지금 볼 후속 질문: ${flow.question}`}
+                  apiKeyPresent
+                />
+              )}
               <SpreadBoard spread={spread} placements={placements} onSlotClick={(id) => !locked && onSlotClick(id)} />
               <p className="call-extra-flow__hint">
                 {missing > 0 ? `자리를 눌러 카드를 놓아주세요 · ${missing}자리 남았어요.` : "모든 자리에 카드를 놓았어요."}

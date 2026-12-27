@@ -115,6 +115,7 @@ export interface ExtraCardFlow {
   colorIds?: string[];
   /** New-spread mode: the chosen registered spread and its positionId -> cardId. */
   spreadId?: string;
+  positionNames?: string[];
   placements?: Record<string, string>;
   /** New-spread mode: the position whose card is being picked. */
   activeSlotId?: string;
@@ -170,6 +171,7 @@ export interface CallFollowReading {
   purpose?: string;
   /** New spread: registered spread id and its positionId -> cardId. */
   spreadId?: string;
+  positionNames?: string[];
   placements?: Record<string, string>;
   /** Supplement: cards drawn, in order. */
   cardIds?: string[];
@@ -272,6 +274,8 @@ export interface CallSession {
   id: string;
   session: SessionInfo;
   spreadId: string;
+  /** Three-card spread: the positions as named for this story, in order. */
+  positionNames?: string[];
   /** positionId -> cardId */
   placements: Record<string, string>;
   script?: CallScript;

@@ -60,7 +60,7 @@ export function CallCardStrip({ spread, placements, extraCards, onSlotClick, tit
                 {card && <CardFace card={card} size="sm" />}
                 <span className="call-card-strip__pos">
                   {p.weight === 3 ? "★ " : ""}
-                  {shortLabel(spread.id, p.id, p.label)}
+                  {shortLabel(spread.id, p)}
                 </span>
                 <span className="call-card-strip__name">{card?.nameKo}</span>
               </li>

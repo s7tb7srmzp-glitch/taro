@@ -8,6 +8,8 @@ export interface SpreadPosition {
   /** Advisory hint shown under the slot label (e.g. "메이저 카드 권장"). */
   hint?: string;
   optional?: boolean;
+  /** The counselor named this position for one consultation, so the name is shown as written. */
+  named?: boolean;
   /**
    * How central this position is to the overall reading (3 = core/결과, 2 = default,
    * 1 = supporting/optional-ish). Currently only used by the phone-consultation mode

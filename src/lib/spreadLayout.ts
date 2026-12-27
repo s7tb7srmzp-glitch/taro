@@ -87,7 +87,7 @@ function build(spread: SpreadTemplate, cardW: number, stretch: number): { layout
     const rotated = Math.abs((p.rotation ?? 0) % 180) === 90;
     const visW = rotated ? cardH : cardW;
     const visH = rotated ? cardW : cardH;
-    const label = `${shortLabel(spread.id, p.id, p.label)}${p.optional ? " (선택)" : ""}`;
+    const label = `${shortLabel(spread.id, p)}${p.optional ? " (선택)" : ""}`;
     const naturalW = textWidthEm(label) * LABEL_FONT;
     const maxW = Math.max(cardW * 1.5, 14);
     const labelW = Math.min(naturalW + 1, maxW);
@@ -155,7 +155,9 @@ const cache = new Map<string, SpreadLayout>();
  * stretching the board vertically when a dense spread needs more room.
  */
 export function getSpreadLayout(spread: SpreadTemplate): SpreadLayout {
-  const cached = cache.get(spread.id);
+  // The labels take part in the layout, and one spread can carry different ones.
+  const key = [spread.id, ...spread.positions.map((p) => p.label)].join("|");
+  const cached = cache.get(key);
   if (cached) return cached;
 
   let fallback: SpreadLayout | null = null;
@@ -164,11 +166,11 @@ export function getSpreadLayout(spread: SpreadTemplate): SpreadLayout {
       const { layout, rects } = build(spread, cardW, stretch);
       fallback = layout;
       if (isValid(spread, rects)) {
-        cache.set(spread.id, layout);
+        cache.set(key, layout);
         return layout;
       }
     }
   }
-  cache.set(spread.id, fallback!);
+  cache.set(key, fallback!);
   return fallback!;
 }
