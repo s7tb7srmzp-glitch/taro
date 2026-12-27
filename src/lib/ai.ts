@@ -408,6 +408,8 @@ const SUBJECT_RULES = [
   `- 주인공이 상대방이나 평가하는 쪽이면 방향도 그쪽 기준입니다. 그들의 "밖"에 내담자가 있습니다. 예를 들어`,
   `  펜타클 에이스는 내담자에게는 "기회가 온다", 상대방에게는 "내담자를 놓치기 아까운 사람으로 본다",`,
   `  평가하는 쪽에게는 "자리나 조건을 내줄 뜻이 있다"입니다.`,
+  `- "자리별"에서 정한 주인공을 핵심결론, 종합, 마무리까지 지키세요. 내담자 자리에 놓인 카드의 불안이나 혼란을`,
+  `  결론에서 상대방의 마음으로 옮겨 쓰지 마세요.`,
   `- 누구 이야기인지 문장에 드러내세요("그분은", "회사 쪽에서는"). 상대방이나 평가하는 쪽을 읽은 뒤에는`,
   `  그래서 내담자에게 어떤 의미인지로 마무리하세요.`,
   `- "될까요?"라고 물으면 어느 쪽으로 기우는지 분명히 말하되 결과를 약속하지 마세요.`,
@@ -973,7 +975,13 @@ export function counselorNoteLines(session: CallSession): string[] {
   ];
 }
 
+/** The one action the first answer settled on, when it was written after that line existed. */
+function recommendedAction(session: CallSession): string | undefined {
+  return session.script?.judgment?.match(/권하는 행동\s*[:：]\s*(.+)/)?.[1].trim();
+}
+
 function buildContextBlock(session: CallSession): string {
+  const action = recommendedAction(session);
   const facts = session.facts ?? [];
   const asked = askedQuestions(session);
   const extras = session.extraCards ?? [];
@@ -990,6 +998,7 @@ function buildContextBlock(session: CallSession): string {
       ? [`보충으로 뽑은 카드 (최초 스프레드 밖):`, ...extras.map((x) => `· ${CARDS_BY_ID[x.cardId]?.nameKo ?? x.cardId} — ${x.label}`)].join("\n")
       : `보충으로 뽑은 카드: 없음`,
     ...extraCardHistoryLines(session),
+    ...(action ? [`이 상담에서 권한 행동 (횟수와 기한까지 그대로 지키세요): ${action}`] : []),
     ...counselorNoteLines(session),
     `주의: 앞선 AI 해석은 카드가 보여주는 가능성일 뿐 확정된 사실이 아니에요. 내담자의 실제 발언과`,
     `맞지 않으면 해석을 조정하거나 불확실하다고 분명히 말하세요.`,
@@ -1390,9 +1399,8 @@ export async function requestCallClosing(session: CallSession): Promise<CallClos
       `===핵심흐름===`,
       `(카드에서 나타난 핵심 흐름. 가능성으로 표현)`,
       `===한마디===`,
-      `(오래 기억에 남을 한 문장. 이번 카드 흐름을 쉬운 비유나 대구로 압축하세요. 예: "지금은`,
-      `문을 두드릴 때가 아니라, 문이 열릴 틈을 만들 때예요." 예문을 그대로 쓰지 말고, 결과를`,
-      `약속하거나 뻔한 격언을 쓰지 마세요. 상담에서 마지막으로 권한 행동과 같은 방향이어야 합니다.)`,
+      `(오래 기억에 남을 한 문장. 이 상담에서 권한 행동을 쉬운 말로 힘 있게 압축하세요. 문, 길, 계절 같은 흔한`,
+      `비유에 기대지 말고 이 내담자의 상황에서 나온 말로 쓰세요. 결과를 약속하거나 뻔한 격언을 쓰지 마세요.)`,
       `===돌봄===`,
       `(내담자 자신을 챙기도록 건네는 다정한 말)`,
       `===인사===`,
@@ -1402,7 +1410,8 @@ export async function requestCallClosing(session: CallSession): Promise<CallClos
       `느낌으로. 별점이나 대가, 좋은 후기를 요구하지 마세요.)`,
       ``,
       `마무리 원칙:`,
-      `- 앞에서 권한 행동을 바꾸거나 흐리지 마세요. 먼저 해 보라고 했으면 "지켜볼 때"라고 맺지 않습니다.`,
+      `- 앞에서 권한 행동을 바꾸거나 흐리지 마세요. 한 번 해 보라고 했으면 "한마디"와 "돌봄" 어디에도`,
+      `  "기다려 보세요", "지켜보세요"라고 쓰지 않습니다. 해 보고 달라지지 않으면 내려놓아도 된다는 데까지 말하세요.`,
       `- 마지막 답장 뒤에 기록만 한 대화도 읽고, 내담자가 마음을 정했다면 그 마음에 맞게 맺으세요.`,
       `- 마무리 단계에서 새로운 해석이나 근거 없는 예측을 추가하지 마세요.`,
       `- 내담자가 털어놓은 건강·수면·심리 상태를 "~라고 말씀해주셨어요"처럼 되풀이하지 마세요.`,

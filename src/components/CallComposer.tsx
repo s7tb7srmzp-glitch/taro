@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { REACTION_TAGS, classifyProposalAnswer } from "../lib/callText";
+import { REACTION_TAGS, classifyProposalAnswer, unquote } from "../lib/callText";
 import type { CallTurnInput } from "../lib/ai";
 import { StreamPreview } from "./StreamPreview";
 
@@ -53,7 +53,7 @@ export function CallComposer({ onGenerate, onRecord, disabled, proposalPending, 
 
   function record() {
     if (!canSend) return;
-    onRecord({ tags, remark: remark.trim() });
+    onRecord({ tags, remark: unquote(remark) });
     setError(null);
     clearInput();
   }
@@ -65,7 +65,7 @@ export function CallComposer({ onGenerate, onRecord, disabled, proposalPending, 
     setPreview("");
     setError(null);
     try {
-      await onGenerate({ tags, remark: remark.trim() }, setPreview);
+      await onGenerate({ tags, remark: unquote(remark) }, setPreview);
       clearInput();
     } catch (e) {
       setError(e instanceof Error ? e.message : "답장 생성 중 오류가 발생했어요.");
@@ -76,7 +76,7 @@ export function CallComposer({ onGenerate, onRecord, disabled, proposalPending, 
 
   return (
     <div className="call-composer no-print">
-      <div className="call-composer__label">내담자가 보낸 채팅</div>
+      <div className="call-composer__label">💬 내담자가 보낸 채팅 (받은 말)</div>
       <div className="call-chips" role="group" aria-label="내담자 반응 버튼">
         {REACTION_TAGS.map((tag) => (
           <button

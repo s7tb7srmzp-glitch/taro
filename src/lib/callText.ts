@@ -57,3 +57,9 @@ export function findRepeatedQuestion(question: string, previous: string[]): stri
     return (2 * common) / (ga.size + gb.size) >= 0.6;
   });
 }
+
+/** Pasted chat often comes wrapped in quotation marks; the record adds its own. */
+export function unquote(text: string): string {
+  const trimmed = text.trim();
+  return trimmed.match(/^["“”']([^"“”]+)["“”']$/)?.[1].trim() ?? trimmed;
+}

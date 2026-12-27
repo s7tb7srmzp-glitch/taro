@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { unquote } from "../lib/callText";
 
 interface MyQuestionProps {
   /** Asked, but the client's answer has not been entered yet. */
@@ -12,7 +13,7 @@ interface MyQuestionProps {
 export function MyQuestion({ waiting, disabled, onAdd, onRemove }: MyQuestionProps) {
   const [text, setText] = useState("");
   const [copied, setCopied] = useState<boolean | null>(null);
-  const question = text.trim();
+  const question = unquote(text);
 
   async function add() {
     if (!question || disabled) return;
@@ -29,7 +30,7 @@ export function MyQuestion({ waiting, disabled, onAdd, onRemove }: MyQuestionPro
   return (
     <div className="call-composer my-question no-print">
       <label className="call-composer__label" htmlFor="my-question-input">
-        내가 내담자에게 하는 질문
+        🙋 내가 내담자에게 하는 질문 (보낼 말)
       </label>
       <textarea
         id="my-question-input"
