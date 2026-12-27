@@ -25,6 +25,26 @@ export interface SpreadTemplate {
   positions: SpreadPosition[];
 }
 
+/** A year spread: one card for the whole year, then January to December in rows of four. */
+function yearSpread(id: string, name: string, summary: string, overallLabel: string): SpreadTemplate {
+  return {
+    id,
+    name,
+    summary,
+    boardAspect: 0.95,
+    positions: [
+      { id: "overall", label: overallLabel, x: 50, y: 4, weight: 3 },
+      ...Array.from({ length: 12 }, (_, i) => ({
+        id: `m${i + 1}`,
+        label: `${i + 1}월`,
+        x: [8, 36, 64, 92][i % 4],
+        y: [36, 66, 96][Math.floor(i / 4)],
+        weight: 2 as const,
+      })),
+    ],
+  };
+}
+
 export const SPREADS: SpreadTemplate[] = [
   {
     id: "one-card",
@@ -146,27 +166,9 @@ export const SPREADS: SpreadTemplate[] = [
       { id: "outcome", label: "전반적인 결과", x: 82, y: 80, weight: 3 },
     ],
   },
-  {
-    id: "new-year-12",
-    name: "신년운세 — 총운과 12개월",
-    summary: "한 해의 총운 1장과 1~12월 카드로 월별 흐름을 본다.",
-    boardAspect: 0.95,
-    positions: [
-      { id: "overall", label: "올해 총운", x: 50, y: 4, weight: 3 },
-      { id: "m1", label: "1월", x: 8, y: 36, weight: 2 },
-      { id: "m2", label: "2월", x: 36, y: 36, weight: 2 },
-      { id: "m3", label: "3월", x: 64, y: 36, weight: 2 },
-      { id: "m4", label: "4월", x: 92, y: 36, weight: 2 },
-      { id: "m5", label: "5월", x: 8, y: 66, weight: 2 },
-      { id: "m6", label: "6월", x: 36, y: 66, weight: 2 },
-      { id: "m7", label: "7월", x: 64, y: 66, weight: 2 },
-      { id: "m8", label: "8월", x: 92, y: 66, weight: 2 },
-      { id: "m9", label: "9월", x: 8, y: 96, weight: 2 },
-      { id: "m10", label: "10월", x: 36, y: 96, weight: 2 },
-      { id: "m11", label: "11월", x: 64, y: 96, weight: 2 },
-      { id: "m12", label: "12월", x: 92, y: 96, weight: 2 },
-    ],
-  },
+  yearSpread("new-year-12", "신년운세 — 총운과 12개월", "한 해의 총운 1장과 1~12월 카드로 월별 흐름을 본다.", "올해 총운"),
+  yearSpread("new-year-money", "신년 금전운 — 총운과 12개월", "올해 금전운 총운 1장과 1~12월 금전 흐름을 본다.", "올해 금전 총운"),
+  yearSpread("new-year-career", "신년 직장운 — 총운과 12개월", "올해 직장·일 총운 1장과 1~12월 흐름을 본다.", "올해 직장 총운"),
   {
     id: "relationship-78",
     name: "관계 배열법 (78장 전체 — 말편자 응용)",

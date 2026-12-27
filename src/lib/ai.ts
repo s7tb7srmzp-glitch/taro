@@ -264,16 +264,24 @@ function formatCardLines(cards: CallCardLine[]): string {
   return cards.map((c) => `- ${c.position} (비중 ${c.weight}/3, 3이 핵심): ${c.card}`).join("\n");
 }
 
-/** Extra reading instructions for spreads whose structure needs a specific comparison. */
-const CALL_SPREAD_GUIDANCE: Record<string, string[]> = {
-  "new-year-12": [
-    `이 배열은 신년운세(올해 총운 1장 + 1월~12월)입니다. 다음을 지켜주세요.`,
-    `- 카드 해석은 여러 달을 묶지 말고 "올해 총운" 문단 하나와 1월부터 12월까지 달마다 문단 하나씩`,
+/** Year spreads keep one message per month instead of grouping positions. */
+function yearGuidance(overall: string, topic: string): string[] {
+  return [
+    `이 배열은 신년 배열(${overall} 1장 + 1월~12월)입니다. 다음을 지켜주세요.`,
+    `- 모든 카드는 ${topic} 관점으로만 읽으세요.`,
+    `- 카드 해석은 여러 달을 묶지 말고 "${overall}" 문단 하나와 1월부터 12월까지 달마다 문단 하나씩`,
     `  순서대로 쓰세요. 다른 곳의 문단 수나 글자 수 제한보다 이 규칙이 우선합니다.`,
     `- 각 달 문단 첫 줄은 "N월 · 카드 이름", 다음 줄은 1~2문장(공백 포함 60~100자)으로 그 달의`,
     `  흐름과 할 일을 짧게 쓰세요.`,
     `- 마지막에 좋은 달과 조심할 달을 짚는 "종합" 문단을 덧붙이세요.`,
-  ],
+  ];
+}
+
+/** Extra reading instructions for spreads whose structure needs a specific comparison. */
+const CALL_SPREAD_GUIDANCE: Record<string, string[]> = {
+  "new-year-12": yearGuidance("올해 총운", "올해 전반"),
+  "new-year-money": yearGuidance("올해 금전 총운", "금전(수입·지출·저축·투자에서 살필 점)"),
+  "new-year-career": yearGuidance("올해 직장 총운", "직장과 일(업무·인간관계·이직이나 취업·평가)"),
   "two-choice": [
     `이 배열은 양자택일입니다. 질문 속 두 선택지를 A와 B로 보고 다음을 지켜주세요.`,
     `- A와 B 각각 "과정(가까운 미래 자리)"과 "결과(결과 자리)"를 따로 구분해서 읽으세요.`,
