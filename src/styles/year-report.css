@@ -215,8 +215,14 @@
  * lying across the edge. The twelve month pages share one layout.
  */
 .yr-page--reading {
-  --card: 56mm;
+  --edge: 90mm;
   padding-bottom: 12mm;
+}
+
+/* the year sentence usually takes two lines, so its title gets room above and below */
+.yr-page--overall {
+  --card: 52mm;
+  --edge: 82mm;
 }
 
 .yr-page--month {
@@ -227,7 +233,7 @@
   content: "";
   position: absolute;
   z-index: 1;
-  top: calc(22mm + var(--card));
+  top: var(--edge);
   right: 0;
   bottom: 0;
   left: 0;
@@ -255,6 +261,15 @@
   position: absolute;
   bottom: 4.5mm;
   width: 5mm;
+}
+
+.yr-page--overall h2 {
+  height: 19mm;
+  margin-top: 2.5mm !important;
+}
+
+.yr-page--overall img {
+  margin-top: 4mm;
 }
 
 .yr-body {

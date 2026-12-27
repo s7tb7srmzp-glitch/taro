@@ -134,7 +134,7 @@ export function YearReportPages({
         </ol>
       </Page>
 
-      <Page name="총운" kind="reading">
+      <Page name="총운" kind="reading yr-page--overall">
         <p className="yr-kicker">총운 · {cardName(overallCard)}</p>
         <h2 {...edit(report.line, (line) => ({ line }))}>{report.line}</h2>
         <img src={overallCard.imagePath} alt="" />
