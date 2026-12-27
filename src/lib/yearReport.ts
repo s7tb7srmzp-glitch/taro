@@ -14,6 +14,11 @@ const TOPICS: Record<string, string> = {
   "new-year-career": "일과 직장의 운. 모든 카드를 일과 관련지어 읽습니다",
 };
 
+export function reportTitle(spreadId: string, year: number): string {
+  const names: Record<string, string> = { "new-year-money": "금전운", "new-year-career": "직장운" };
+  return `${year}년 ${names[spreadId] ?? "신년운세"}`;
+}
+
 /**
  * Shown to Claude for tone. A sample is left out when its card is drawn, so it is never copied; there are
  * enough of them that some always remain. The ones after the first open and close in different ways on purpose.

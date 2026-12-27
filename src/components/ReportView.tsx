@@ -1,16 +1,17 @@
-import { useEffect, useState, type FocusEvent } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SpreadTemplate, SpreadPosition } from "../data/spreads";
 import { CARDS_BY_ID, type CardDef } from "../data/cards";
 import { shortLabel } from "../data/spreadLabels";
 import { analyzeCardMix } from "../lib/cardMix";
 import { splitMessages } from "./ChatMessages";
+import { YearReportPages } from "./YearReportPages";
 import { checkReport } from "../lib/yearReport";
 import type { CallClosing, CallScript, SessionInfo, YearReport } from "../lib/types";
 import "../styles/report.css";
 
 /** A tall page that fills a phone screen; only in effect while the report is open. */
-const PAGE_RULE = "@page { size: 105mm 187mm; margin: 8mm 7mm; }";
+const pageRule = (margin: string) => `@page { size: 105mm 187mm; margin: ${margin}; }`;
 const THUMB_WIDTH = 240;
 const ELEMENT_STYLE = ["🔥", "💧", "🌬️", "🌱"];
 
@@ -87,6 +88,8 @@ export function ReportView({
   const [confirmRewrite, setConfirmRewrite] = useState(false);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [ready, setReady] = useState(false);
+  /** Pages of the year report whose text does not fit. */
+  const [overflow, setOverflow] = useState<string[]>([]);
 
   const placed: Placed[] = spread.positions.flatMap((position) => {
     const card = CARDS_BY_ID[placements[position.id]];
@@ -97,13 +100,16 @@ export function ReportView({
 
   useEffect(() => {
     const style = document.createElement("style");
-    style.textContent = PAGE_RULE;
+    // The year report lays out its own full pages, margins included.
+    style.textContent = pageRule(yearReport ? "0" : "8mm 7mm");
     document.head.appendChild(style);
     document.body.classList.add("report-open");
     return () => {
       style.remove();
       document.body.classList.remove("report-open");
     };
+    // The kind of report doesn't change while it is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -140,14 +146,9 @@ export function ReportView({
   }
 
   const editable = { contentEditable: true, suppressContentEditableWarning: true } as const;
-  const stored = (current: string, apply: (text: string) => YearReport) => ({
-    ...editable,
-    onBlur: (e: FocusEvent<HTMLElement>) => {
-      const text = e.currentTarget.innerText.replace(/\s+/g, " ").trim();
-      if (text !== current) onYearReportChange(apply(text));
-    },
-  });
-  const issues = yearReport ? checkReport(yearReport) : [];
+  const issues = yearReport
+    ? [...checkReport(yearReport), ...overflow.map((page) => ({ label: page, problems: ["글이 길어 한 쪽에 다 들어가지 않아요"] }))]
+    : [];
   const thumb = ({ card }: Placed) => thumbs[card.id] && <img key={card.id} src={thumbs[card.id]} alt={card.nameKo} />;
   const ending = closing
     ? [closing.punchline, closing.considerations, closing.closingLine].filter(Boolean)
@@ -170,7 +171,7 @@ export function ReportView({
         <p>
           인쇄 창의 "대상"에서 <strong>PDF로 저장</strong>을 고르세요. 글은 눌러서 바로 고칠 수 있어요.{" "}
           {yearReport
-            ? "총운부터 맺는말까지 고친 글은 이 상담에 남아요. 계속 보관하려면 상담 화면에서 저장을 누르세요."
+            ? "고친 글은 이 상담에 남아요. 계속 보관하려면 상담 화면에서 저장을 누르세요."
             : "고친 글은 이 창을 닫으면 사라져요."}
         </p>
         {issues.length > 0 && (
@@ -178,7 +179,7 @@ export function ReportView({
             <summary>다시 볼 곳이 {issues.length}군데 있어요</summary>
             <ul>
               {issues.map((issue) => (
-                <li key={issue.label}>
+                <li key={`${issue.label} ${issue.problems[0]}`}>
                   {issue.label.replace("한마디", " 한마디").replace("새해문장", "새해의 한 문장")}: {issue.problems.join(", ")}
                 </li>
               ))}
@@ -187,6 +188,17 @@ export function ReportView({
         )}
       </div>
 
+      {yearReport ? (
+        <YearReportPages
+          session={session}
+          spreadId={spread.id}
+          report={yearReport}
+          overallCard={placed[0].card}
+          monthCards={placed.slice(1).map((p) => p.card)}
+          onChange={onYearReportChange}
+          onOverflow={setOverflow}
+        />
+      ) : (
       <article className="report">
         <header className="report-cover">
           <p className="report-cover__stars">✦ ✦ ✦</p>
@@ -200,15 +212,9 @@ export function ReportView({
 
         <section className="report-section">
           <h2>✦ 먼저 전하는 이야기</h2>
-          {yearReport ? (
-            <p className="report-quote" {...stored(yearReport.line, (line) => ({ ...yearReport, line }))}>
-              {yearReport.line}
-            </p>
-          ) : (
-            <p className="report-quote" {...editable}>
-              {script.coreConclusion}
-            </p>
-          )}
+          <p className="report-quote" {...editable}>
+            {script.coreConclusion}
+          </p>
 
           {mix && (
             <>
@@ -245,45 +251,7 @@ export function ReportView({
 
         <section className="report-section report-readings">
           <h2>✦ 카드별 이야기</h2>
-          {yearReport && (
-            <>
-              {placed.map((p) => {
-                const month = Number(p.position.id.match(/^m(\d+)$/)?.[1] ?? 0);
-                const text = month ? yearReport.months[month - 1] : { line: yearReport.line, body: yearReport.overall };
-                const withMonth = (change: Partial<typeof text>): YearReport => ({
-                  ...yearReport,
-                  months: yearReport.months.map((m, i) => (i === month - 1 ? { ...m, ...change } : m)),
-                });
-                return (
-                  <div key={p.position.id} className="report-block">
-                    <div className="report-block__cards">{thumb(p)}</div>
-                    <div className="report-block__text">
-                      <h3>
-                        {p.position.label} · {p.card.nameKo}
-                      </h3>
-                      {month > 0 && (
-                        <p className="report-block__line" {...stored(text.line, (line) => withMonth({ line }))}>
-                          {text.line}
-                        </p>
-                      )}
-                      <p
-                        {...stored(text.body, (body) => (month ? withMonth({ body }) : { ...yearReport, overall: body }))}
-                      >
-                        {text.body}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-              <div className="report-block report-block--summary">
-                <div className="report-block__text">
-                  <h3>{yearReport.year}년을 지나는 마음</h3>
-                  <p {...stored(yearReport.closing, (text) => ({ ...yearReport, closing: text }))}>{yearReport.closing}</p>
-                </div>
-              </div>
-            </>
-          )}
-          {!yearReport && splitMessages(script.detail).map((message) => {
+          {splitMessages(script.detail).map((message) => {
             const { heading, body } = parseBlock(message);
             const cards = heading ? cardsForHeading(heading, placed) : [];
             const summary = /종합|조언/.test(heading);
@@ -310,6 +278,7 @@ export function ReportView({
           </footer>
         )}
       </article>
+      )}
     </div>,
     document.body,
   );

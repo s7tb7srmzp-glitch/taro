@@ -1,0 +1,224 @@
+/* year report: each .yr-page is exactly one 105 x 187mm page, on screen and in the PDF */
+.yr {
+  color: #2b2233;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  font-size: 11.5pt;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.yr p,
+.yr h1,
+.yr h2,
+.yr ol,
+.yr li,
+.yr figure {
+  margin: 0;
+  padding: 0;
+}
+
+.yr ol {
+  list-style: none;
+}
+
+.yr-page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 105mm;
+  height: 187mm;
+  margin: 16px auto;
+  padding: 11mm 9mm 9mm;
+  overflow: hidden;
+  background: #fff;
+}
+
+.yr-page > * {
+  flex-shrink: 0;
+}
+
+.yr h1,
+.yr h2,
+.yr-sentence,
+.yr-page--ending p:first-child {
+  font-family: "Nanum Myeongjo", "Batang", serif;
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.yr .yr-kicker {
+  font-family: inherit;
+  font-size: 10pt;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+  color: #5b3a86;
+}
+
+.yr-page--cover,
+.yr-page--opening,
+.yr-page--ending {
+  justify-content: safe center;
+}
+
+.yr h1 {
+  margin: 5mm 0 8mm;
+  font-size: 24pt;
+  line-height: 1.4;
+}
+
+.yr-to {
+  font-size: 13pt;
+}
+
+.yr-letter {
+  text-align: center;
+  white-space: pre-line;
+}
+
+.yr-letter + .yr-kicker {
+  margin-top: 18mm;
+}
+
+.yr-sentence {
+  margin-top: 4mm !important;
+  font-size: 18pt;
+  line-height: 1.6;
+}
+
+/* spread: the year card on top, twelve months in 3 columns and 4 rows */
+.yr-page--cards {
+  padding-top: 7mm;
+  padding-bottom: 6mm;
+}
+
+.yr-cards__overall {
+  margin: 2mm 0 3mm !important;
+  text-align: center;
+}
+
+.yr-cards__overall img {
+  display: block;
+  height: 38mm;
+  margin: 0 auto 1mm;
+  border-radius: 1.5mm;
+}
+
+.yr-cards__overall figcaption,
+.yr-cards__months p {
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.yr-cards__overall figcaption {
+  font-size: 10pt;
+}
+
+.yr-cards__overall span,
+.yr-cards__months span {
+  color: #5b3a86;
+}
+
+.yr-cards__months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.4mm 1mm;
+  width: 100%;
+}
+
+.yr-cards__months li {
+  text-align: center;
+}
+
+.yr-cards__months img {
+  display: block;
+  height: 22.5mm;
+  margin: 0 auto 0.8mm;
+  border-radius: 1mm;
+}
+
+.yr-cards__months p {
+  font-size: 8pt;
+}
+
+/* overall and month pages: the twelve month pages share one layout */
+.yr-page--reading h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 17mm;
+  font-size: 15pt;
+  line-height: 1.45;
+}
+
+.yr-page--reading img {
+  height: 60mm;
+  margin: 2mm 0 5mm;
+  border-radius: 2mm;
+}
+
+.yr-page--month img {
+  height: 68mm;
+}
+
+.yr-body {
+  width: 100%;
+}
+
+.yr-page--summary h2 {
+  margin-bottom: 5mm;
+  font-size: 15pt;
+}
+
+.yr-page--summary ol {
+  width: 100%;
+}
+
+.yr-page--summary li {
+  display: flex;
+  gap: 3mm;
+  padding: 1.7mm 0;
+  border-bottom: 0.2mm solid #e4dcec;
+  line-height: 1.5;
+}
+
+.yr-page--summary li span {
+  flex: 0 0 10mm;
+  font-weight: 700;
+  color: #5b3a86;
+}
+
+.yr-page--summary .yr-body {
+  margin-top: 6mm;
+}
+
+.yr-page--ending p:first-child {
+  margin-bottom: 5mm;
+  font-size: 15pt;
+}
+
+/* a phone is narrower than the page */
+@media screen and (max-width: 420px) {
+  .yr-page {
+    zoom: 0.86;
+  }
+}
+
+@media print {
+  .yr-page {
+    margin: 0;
+    break-after: page;
+    break-inside: avoid;
+  }
+
+  .yr-page:last-child {
+    break-after: auto;
+  }
+}

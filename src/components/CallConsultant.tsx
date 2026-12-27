@@ -170,7 +170,12 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   );
   const canStart = session.question.trim().length > 0 && !!spreadId;
   /** The PDF report is offered for spreads with enough cards to be worth keeping. */
-  const canReport = !!spread && Object.keys(placements).length >= REPORT_MIN_CARDS;
+  // A year report has one page per card, so it needs all of them.
+  const canReport =
+    !!spread &&
+    (isYearSpread(spread.id)
+      ? spread.positions.every((p) => placements[p.id])
+      : Object.keys(placements).length >= REPORT_MIN_CARDS);
   const viewedReading = viewReadingId ? followReadings.find((r) => r.id === viewReadingId) : undefined;
 
   const allSlotsFilled = useMemo(() => {
