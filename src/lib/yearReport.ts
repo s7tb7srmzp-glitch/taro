@@ -14,12 +14,35 @@ const TOPICS: Record<string, string> = {
   "new-year-career": "일과 직장의 운. 모든 카드를 일과 관련지어 읽습니다",
 };
 
-/** Text the counselor approved, shown to Claude for its tone. Left out when the same card is drawn, so it is never copied. */
+/**
+ * Shown to Claude for tone. A sample is left out when its card is drawn, so it is never copied; there are
+ * enough of them that some always remain. The ones after the first open and close in different ways on purpose.
+ */
 const SAMPLES = [
   {
     cardId: "pip-pentacles-02",
     line: "2027년은 손은 바빠도 발걸음은 가벼운 해",
     body: "2027년은 한 가지에만 매달리기 어려운 해예요. 일과 돈, 사람과 나 자신까지 챙길 것이 나뉘고, 그때마다 순서를 바꾸게 될 수 있어요. 한쪽이 잘 풀리는 동안 다른 쪽이 더디게 느껴지기도 해요. 그래도 2027년은 하나를 버리지 않고 번갈아 챙기면 되는 해예요. 계획이 조금씩 달라지는 것도 이 해에는 자연스러워요. 모든 것을 똑같이 잘하려는 마음을 내려놓으면 한결 가볍게 지나가요.",
+  },
+  {
+    cardId: "major-19",
+    line: "숨기지 않아서 환한 달",
+    body: "6월에는 작은 일에도 웃음이 먼저 나와요. 말없이 지나가던 일까지 남의 눈에 띄고, 먼저 알아봐 주는 사람이 생길 수 있어요. 칭찬을 들으면 손사래부터 치기 쉽지만 이달에는 고맙다고 받는 편이 좋아요. 꾸미지 않은 모습 그대로가 가장 환한 달이에요.",
+  },
+  {
+    cardId: "pip-cups-03",
+    line: "여럿이라 더 즐거운 달",
+    body: "반가운 얼굴이 모이는 9월이에요. 오랜만에 온 연락이 밥 한 끼 약속으로 이어질 수 있어요. 혼자 할 때는 더디던 일도 같이 하면 금세 끝나요. 좋은 소식은 아껴 두기보다 나눌 때 더 커져요. 이달에는 부르는 자리에 한 번 더 나가는 쪽이 잘 맞아요.",
+  },
+  {
+    cardId: "pip-swords-02",
+    line: "알면서도 미루게 되는 달",
+    body: "4월에는 답을 달라는 말 앞에서 자꾸 말끝이 작아져요. 둘 다 그럴듯해서 어느 쪽도 고르지 못하는 날이 이어질 수 있어요. 결정을 못 하는 것이 아니라 아직 보고 싶지 않은 것이 남은 때예요. 마음에 걸리는 그것부터 똑바로 보면 고르는 일은 생각보다 쉬워요.",
+  },
+  {
+    cardId: "pip-wands-08",
+    line: "소식이 먼저 달려오는 달",
+    body: "기다리던 답이 한꺼번에 도착하는 11월이에요. 아침에 정한 일정이 저녁이면 달라질 만큼 하루가 빨라요. 오래 생각하는 사이에 차례가 지나갈 수 있어서, 그 자리에서 답하는 편이 나아요. 멈춰 있던 일까지 함께 움직이는 달이에요.",
   },
   {
     cardId: "major-04",
@@ -46,7 +69,7 @@ export function drawKey(spread: SpreadTemplate, placements: Record<string, strin
 function buildPrompt(session: SessionInfo, spread: SpreadTemplate, placements: Record<string, string>): string {
   const year = targetYear(session);
   const drawn = new Set(Object.values(placements));
-  const samples = SAMPLES.filter((s) => !drawn.has(s.cardId));
+  const samples = SAMPLES.filter((s) => !drawn.has(s.cardId)).slice(0, 5);
   const cards = spread.positions
     .filter((p) => placements[p.id])
     .map((p) => `- ${p.label}: ${CARDS_BY_ID[placements[p.id]]?.nameKo ?? "?"} — ${cardCoreText(placements[p.id])}`);
@@ -65,8 +88,18 @@ function buildPrompt(session: SessionInfo, spread: SpreadTemplate, placements: R
     `쓰는 순서:`,
     `1. 총운 카드로 ${year}년을 말하는 한 문장을 정합니다.`,
     `2. 그 문장 아래에서 열두 달을 함께 놓고 봅니다. 같은 카드 뜻이라도 이 해 안에서 어떤 달인지가 드러나게 합니다.`,
-    `3. 총운과 달마다의 본문은 이 차례로만 말합니다. 어떤 때인지 → 무엇이 찾아오거나 느껴지기 쉬운지 → 어떤`,
-    `   태도가 어울리는지.`,
+    `3. 달마다 그 뜻이 하루하루의 생활에서 어떤 장면으로 나타날지 하나씩 떠올립니다. 연락, 약속, 부탁, 지출,`,
+    `   모임, 미뤄 둔 일, 혼자 있는 저녁처럼 누구에게나 있을 법한 장면이고, 열두 달이 서로 달라야 합니다.`,
+    `4. 본문에는 어떤 때인지, 무엇이 찾아오거나 느껴지는지, 어떻게 지나면 어울리는지를 담습니다. 담는 차례와`,
+    `   문장 모양은 달마다 바꿉니다.`,
+    ``,
+    `가장 피해야 할 것은 열두 달이 같은 틀로 찍어 낸 글처럼 읽히는 것입니다:`,
+    `- "~때예요. ~기 쉬워요. ~태도가 어울려요. ~쪽이 나아요."를 달마다 되풀이하지 마세요. "태도가 어울려요"와`,
+    `  "~기 쉬워요"는 열두 달을 통틀어 두 번까지만 씁니다.`,
+    `- "N월은 ~때예요/달이에요"로 여는 달은 네 달까지만. 나머지는 장면이나 느낌으로 엽니다.`,
+    `- 위에 적힌 뜻의 낱말을 그대로 옮기지 말고 생활의 말로 바꾸세요. "불씨를 받는다", "판이 바뀐다", "양손에`,
+    `  쥔다", "저울질한다" 대신 실제로 겪는 일로 씁니다.`,
+    `- 방향이 안쪽인 카드는 바깥에서 생기는 사건이 아니라 마음에서 일어나는 일로 씁니다.`,
     ``,
     `문장 규칙:`,
     `- 차분한 "~해요"체. 쉬운 말로 짧게 쓰고 비유는 한 편에 하나까지만 씁니다.`,
@@ -95,12 +128,12 @@ function buildPrompt(session: SessionInfo, spread: SpreadTemplate, placements: R
     `===총운===`,
     `(5~6문장, 한 문단)`,
     `===1월한마디===`,
-    `("~하는 달" 꼴의 한마디. 18자 이내, 마침표 없이. 열두 달이 서로 다르게)`,
+    `("~하는 달" 꼴의 한마디. 10~18자, 마침표 없이. 뜻을 줄인 말이 아니라 그달의 장면이 떠오르는 말로)`,
     `===1월===`,
-    `(4~5문장, 한 문단. "1월은"으로 시작)`,
+    `(4~5문장, 한 문단. "1월"이 한 번은 나오게)`,
     `(2월부터 12월까지 같은 형식으로 이어서)`,
     `===맺는말===`,
-    `(열두 달의 한마디를 모아 본 뒤, 이 해를 어떤 마음으로 지나면 좋을지 1~2문장. 할 일을 시키지 않기)`,
+    `(이 해를 다 읽은 사람에게 건네는 마지막 말 1~2문장. 달을 하나씩 늘어놓거나 총운을 되풀이하지 않기)`,
   ].join("\n");
 }
 
@@ -135,6 +168,23 @@ function checkLength(text: string, min: number, max: number): string[] {
   return text.trim() && (sentences < min || sentences > max) ? [`${sentences}문장이에요 (${min}~${max}문장이 알맞아요)`] : [];
 }
 
+/** Sentence endings that make the months read like one filled-in form, and how many months may share each. */
+const SHARED_ENDINGS: [RegExp, string, number][] = [
+  [/태도가 어울려요/, "태도가 어울려요", 2],
+  [/기 쉬워요/, "~기 쉬워요", 2],
+  [/^\d{1,2}월은 [^.]*(때예요|달이에요)\./, "N월은 ~때예요", 4],
+];
+
+/** Per month, the endings that earlier months have already used up. */
+function repeatedEndings(bodies: string[]): string[][] {
+  const used = SHARED_ENDINGS.map(() => 0);
+  return bodies.map((body) =>
+    SHARED_ENDINGS.flatMap(([re, name, limit], i) =>
+      re.test(body) && ++used[i] > limit ? [`"${name}"가 여러 달에 되풀이돼요`] : [],
+    ),
+  );
+}
+
 function checkLine(line: string, max: number): string[] {
   return [...checkText(line), ...(line.length > max ? [`한마디가 ${line.length}자로 길어요 (${max}자까지)`] : [])];
 }
@@ -147,6 +197,7 @@ export interface ReportIssue {
 
 /** Checks the counselor's writing rules that can be decided without judgment. */
 export function checkReport(report: YearReport): ReportIssue[] {
+  const repeats = repeatedEndings(report.months.map((m) => m.body));
   const issues: ReportIssue[] = [
     {
       label: "새해문장",
@@ -164,12 +215,13 @@ export function checkReport(report: YearReport): ReportIssue[] {
       const others = [...body.matchAll(/(\d{1,2})월/g)].some((m) => Number(m[1]) !== i + 1);
       const repeated = line && report.months.some((other, j) => j < i && other.line === line);
       return [
-        { label: `${i + 1}월한마디`, problems: [...checkLine(line, 18), ...(repeated ? ["앞의 달과 한마디가 같아요"] : [])] },
+        { label: `${i + 1}월한마디`, problems: [...checkLine(line, 18), ...(line && line.length < 8 ? ["한마디가 짧아 밋밋해요"] : []), ...(repeated ? ["앞의 달과 한마디가 같아요"] : [])] },
         {
           label: `${i + 1}월`,
           problems: [
             ...checkText(body),
             ...checkLength(body, 4, 5),
+            ...repeats[i],
             ...(others || /지난달|앞 달|저번 달/.test(body) ? ["다른 달을 말하고 있어요"] : []),
           ],
         },
@@ -180,21 +232,27 @@ export function checkReport(report: YearReport): ReportIssue[] {
   return issues.filter((issue) => issue.problems.length > 0);
 }
 
-/** Takes a rewritten section only where it breaks fewer rules than the one it replaces. */
-function mergeBetter(current: YearReport, rewritten: YearReport): YearReport {
+/** Takes each rewritten section only where the whole report then breaks fewer rules in that place. */
+function mergeBetter(current: YearReport, rewritten: YearReport, labels: string[]): YearReport {
   const problemsIn = (r: YearReport, label: string) => checkReport(r).find((x) => x.label === label)?.problems.length ?? 0;
-  const pick = (label: string, now: string, next: string) =>
-    next && problemsIn(rewritten, label) < problemsIn(current, label) ? next : now;
-  return {
-    ...current,
-    line: pick("새해문장", current.line, rewritten.line),
-    overall: pick("총운", current.overall, rewritten.overall),
-    months: current.months.map((m, i) => ({
-      line: pick(`${i + 1}월한마디`, m.line, rewritten.months[i].line),
-      body: pick(`${i + 1}월`, m.body, rewritten.months[i].body),
-    })),
-    closing: pick("맺는말", current.closing, rewritten.closing),
-  };
+  return labels.reduce((report, label) => {
+    const month = Number(label.match(/^(\d+)월/)?.[1] ?? 0);
+    const field = label.endsWith("한마디") ? "line" : "body";
+    const next: YearReport =
+      label === "새해문장"
+        ? { ...report, line: rewritten.line }
+        : label === "총운"
+          ? { ...report, overall: rewritten.overall }
+          : label === "맺는말"
+            ? { ...report, closing: rewritten.closing }
+            : {
+                ...report,
+                months: report.months.map((m, i) =>
+                  i === month - 1 ? { ...m, [field]: rewritten.months[i][field] } : m,
+                ),
+              };
+    return problemsIn(next, label) < problemsIn(report, label) ? next : report;
+  }, current);
 }
 
 /** Writes the report text for one draw, then has Claude redo only the parts that break a rule. */
@@ -237,5 +295,5 @@ export async function requestYearReport(
   });
   // The first text is already usable, so a failed rewrite only leaves its flags showing.
   const second = await runToCompletion(apiKey, messages, { ...options, onText: () => {} }).catch(() => "");
-  return second ? mergeBetter(report, parseReport(second, year, draw)) : report;
+  return second ? mergeBetter(report, parseReport(second, year, draw), issues.map((x) => x.label)) : report;
 }
