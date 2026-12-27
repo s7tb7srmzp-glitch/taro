@@ -1,8 +1,12 @@
 import { useState } from "react";
 
 /** Blank lines separate chat messages: each paragraph is pasted into the chat on its own. */
+/** A title on its own line, such as "이 매수자 · 완드 8" or "종합", that belongs to the paragraph after it. */
+const LONE_TITLE = /(^|\n\s*\n)[ \t]*((?:[^\n.!?]{1,40} · [^\n.!?]{1,20})|종합|조언|질문에 대한 답)[ \t]*\n\s*\n(?=\s*\S)/g;
+
 export function splitMessages(text: string): string[] {
   return text
+    .replace(LONE_TITLE, "$1$2\n")
     .split(/\n\s*\n/)
     .map((t) => t.trim())
     .filter(Boolean);
