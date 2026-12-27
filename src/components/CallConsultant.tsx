@@ -45,6 +45,7 @@ import { classifyProposalAnswer, findRepeatedQuestion } from "../lib/callText";
 import { flowMissingSlots, settledStatus } from "../lib/followReading";
 import { reviewMessage } from "../lib/accuracy";
 import { AskAssistant } from "./AskAssistant";
+import { MyQuestion } from "./MyQuestion";
 import { isYearSpread } from "../lib/year";
 import { drawKey, requestYearReport } from "../lib/yearReport";
 import { hasApiKey } from "../lib/settings";
@@ -151,6 +152,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   /** The reply being written for the initial or a follow-up reading. */
   const [preview, setPreview] = useState("");
   const [showReport, setShowReport] = useState(false);
+  const [myQuestions, setMyQuestions] = useState<string[]>([]);
   const [counselorNotes, setCounselorNotes] = useState<CounselorNote[]>([]);
   const [yearReport, setYearReport] = useState<YearReport | null>(null);
   const [reportProgress, setReportProgress] = useState<string | null>(null);
@@ -204,7 +206,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     if (step !== "live" || !spreadId) return;
     saveCallDraft({ call: buildSession(), saved });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, callId, session, spreadId, placements, script, reactions, extraCards, facts, closing, extraFlow, extraLog, followReadings, yearReport, counselorNotes, saved]);
+  }, [step, callId, session, spreadId, placements, script, reactions, extraCards, facts, closing, extraFlow, extraLog, followReadings, yearReport, counselorNotes, myQuestions, saved]);
 
   useEffect(() => {
     if (!scrollToReplyRef.current) return;
@@ -263,6 +265,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setExtraCards([]);
     setFacts([]);
     setCounselorNotes([]);
+    setMyQuestions([]);
     setYearReport(null);
     setReportError(null);
     setClosing(null);
@@ -292,6 +295,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setClosing(s.closing ?? null);
     setYearReport(s.yearReport ?? null);
     setCounselorNotes(s.counselorNotes ?? []);
+    setMyQuestions(s.myQuestions ?? []);
     setClosingError(null);
     resetExtra(resumeFlow(s.extraFlow), s.extraCardLog ?? [], s.followReadings ?? []);
     setError(null);
@@ -316,6 +320,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setExtraCards([]);
     setFacts([]);
     setCounselorNotes([]);
+    setMyQuestions([]);
     setYearReport(null);
     setReportError(null);
     setClosing(null);
@@ -363,6 +368,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       followReadings,
       yearReport: yearReport ?? undefined,
       counselorNotes: counselorNotes.length ? counselorNotes : undefined,
+      myQuestions: myQuestions.length ? myQuestions : undefined,
       createdAt: new Date().toISOString(),
     };
   }
@@ -409,6 +415,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       setScript(result);
       // The report follows the chat reading, so a new reading needs a new report.
       setYearReport(null);
+      setMyQuestions([]);
       const checked = [result.coreConclusion, result.detail].filter(Boolean).join("\n\n");
       void findProblems({ ...buildSession(), reactions: [], followReadings: [], facts: [] }, checked).then((review) => {
         if (review.length) setScript((now) => (now === result ? { ...now, review } : now));
@@ -473,7 +480,9 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
 
   /** Reads a finished message once more in the background; a failed check simply shows nothing. */
   async function findProblems(about: CallSession, message: string) {
-    const said = (about.reactions ?? []).map((r) => r.remark).filter(Boolean);
+    const said = (about.reactions ?? [])
+      .filter((r) => r.remark)
+      .map((r) => (r.myQuestions?.length ? `(상담사 질문: ${r.myQuestions.join(" / ")}) ${r.remark}` : r.remark));
     return reviewMessage({
       story: about.session.question,
       cards: describeSessionCards(about),
@@ -538,7 +547,10 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       onText,
     );
     const question = [...input.tags.map((t) => `[${t}]`), input.remark].filter(Boolean).join(" ");
-    recordReply({ question, tags: input.tags, remark: input.remark, kind: "reaction" }, reply, { log, flow });
+    const mine = myQuestions.length ? { myQuestions } : {};
+    recordReply({ question, tags: input.tags, remark: input.remark, kind: "reaction", ...mine }, reply, { log, flow });
+    // A question recorded while the reply was being written still waits for its answer.
+    setMyQuestions((prev) => prev.slice(myQuestions.length));
   }
 
   async function handleCloseCall() {
@@ -1023,6 +1035,18 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
           {/* The input sits under the newest reply, like a chat, so the counselor never scrolls back up. */}
           <section className="call-zone" aria-label="상담 진행">
             {reactions.length === 0 && <CallGuide script={script} onCloseCall={handleCloseCall} />}
+            <MyQuestion
+              waiting={myQuestions}
+              disabled={loading}
+              onAdd={(q) => {
+                setMyQuestions((prev) => [...prev, q]);
+                setSaved(false);
+              }}
+              onRemove={(index) => {
+                setMyQuestions((prev) => prev.filter((_, i) => i !== index));
+                setSaved(false);
+              }}
+            />
             <CallComposer
               onGenerate={handleAskReaction}
               disabled={loading || closingLoading || extraFlow?.status === "interpreting"}

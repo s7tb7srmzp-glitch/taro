@@ -212,6 +212,8 @@ export interface CallReaction extends FollowUp {
   kind?: "reaction" | "extra-card";
   /** Quick reaction buttons the counselor tapped (e.g. "해석 불일치"). */
   tags?: string[];
+  /** Questions the counselor asked in their own words just before this remark. */
+  myQuestions?: string[];
   /** What the counselor typed about the client's remark, without the tags. */
   remark?: string;
   /** At most one follow-up question; absent when no question is needed. */
@@ -274,6 +276,8 @@ export interface CallSession {
   followReadings?: CallFollowReading[];
   yearReport?: YearReport;
   counselorNotes?: CounselorNote[];
+  /** The counselor's own questions still waiting for the client's answer. */
+  myQuestions?: string[];
   createdAt: string;
 }
 

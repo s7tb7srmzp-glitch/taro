@@ -2020,6 +2020,34 @@ button.color-grid__item {
   font-weight: 700;
 }
 
+/* the counselor's own questions to the client */
+.my-question__waiting {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.my-question__waiting li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.my-question__waiting span {
+  user-select: text;
+}
+
+.call-history__mine {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 /* story test page (?test=stories) */
 .story-test {
   max-width: 640px;

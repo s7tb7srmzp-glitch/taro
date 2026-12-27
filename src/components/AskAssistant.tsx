@@ -40,7 +40,7 @@ export function AskAssistant({ notes, disabled, onRemove, onAsk }: AskAssistantP
 
   return (
     <details className="call-fold ask-assistant no-print">
-      <summary>🙋 내가 직접 물어보기{notes.length > 0 && ` (${notes.length})`}</summary>
+      <summary>🔎 앱에게 해석 물어보기 (나만 봄){notes.length > 0 && ` (${notes.length})`}</summary>
       <div className="call-fold__body">
         <p className="call-composer__privacy">
           선생님만 보는 답이에요. 여기서 정한 해석은 다음 답장, 최초 해석 다시 생성, PDF 글에 반영돼요. 질문도 외부

@@ -28,6 +28,14 @@ function inputSummary(r: CallReaction, reading?: CallFollowReading): string {
   return `내담자: ${r.question}`;
 }
 
+function MyQuestions({ turn }: { turn: CallReaction }) {
+  return turn.myQuestions?.map((q, i) => (
+    <p key={i} className="call-history__mine">
+      🙋 내가 한 질문: {q}
+    </p>
+  ));
+}
+
 /** The conversation in chat order: folded history, then the newest suggested reply. */
 export function CallFollowUp({ reactions, readings }: CallFollowUpProps) {
   const [showOlder, setShowOlder] = useState(false);
@@ -58,6 +66,7 @@ export function CallFollowUp({ reactions, readings }: CallFollowUpProps) {
             <ul className="call-history">
               {older.map((r, i) => (
                 <li key={i} className="call-history__item">
+                  <MyQuestions turn={r} />
                   <p className="call-history__input">{inputSummary(r, readingOf(r))}</p>
                   <p className="call-history__say">{r.answer}</p>
                   {r.nextQuestion && <p className="call-history__ask">❓ {r.nextQuestion}</p>}
@@ -68,6 +77,7 @@ export function CallFollowUp({ reactions, readings }: CallFollowUpProps) {
         </>
       )}
 
+      <MyQuestions turn={latest} />
       <p className="call-followup__input">{inputSummary(latest, latestReading)}</p>
 
       {result && (
