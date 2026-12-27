@@ -84,7 +84,7 @@ export const CARD_CORE: Record<string, CardCore> = {
   // 컵 에이스
   "pip-cups-01": { meaning: "새로운 사랑과 감정이 주어져요", direction: "밖에서 주인공에게" },
   // 컵 2
-  "pip-cups-02": { meaning: "두 사람이 마음을 나누고 이어져요", direction: "서로 오가요" },
+  "pip-cups-02": { meaning: "서로 통하고 교류하며 새로운 인연이나 가능성을 발견해요", direction: "서로 오가요" },
   // 컵 3
   "pip-cups-03": { meaning: "가까운 이들과 함께 기뻐해요", direction: "서로 오가요" },
   // 컵 4
@@ -102,7 +102,7 @@ export const CARD_CORE: Record<string, CardCore> = {
   // 컵 10
   "pip-cups-10": { meaning: "가까운 이들과 온전히 행복해요", direction: "서로 오가요" },
   // 컵 시종
-  "court-cups-page": { meaning: "뜻밖의 감정이나 다정한 소식을 만나요", direction: "밖에서 주인공에게" },
+  "court-cups-page": { meaning: "새로운 소식이나 인연, 뜻밖의 가능성을 만나요", direction: "밖에서 주인공에게" },
   // 컵 기사
   "court-cups-knight": { meaning: "마음을 들고 다가가 전해요", direction: "주인공에게서 밖으로" },
   // 컵 여왕
