@@ -19,7 +19,7 @@ import { COLOR_CARDS_BY_ID } from "../data/colorTarot";
 import { getApiKey } from "./settings";
 import { analyzeCardMix, cardMixPromptLines } from "./cardMix";
 import { readTextStream } from "./sse";
-import { isYearSpread, targetYear } from "./year";
+import { isYearSpread, targetYear, withoutThisYear } from "./year";
 
 const ANTHROPIC_MODEL = "claude-sonnet-5";
 const NO_MARKDOWN_NOTE =
@@ -988,8 +988,12 @@ export async function requestCallScript(session: CallSession, onText?: CallOptio
   if (cards.length === 0) throw new Error("먼저 카드를 배치해주세요.");
 
   const prompt = buildCallScriptPrompt(session, session.spreadId, spread.name, cards);
-  const raw = await runToCompletion(apiKey, [{ role: "user", content: prompt }], { fast: true, onText });
-  return parseCallScript(raw);
+  const clean = (text: string) => (isYearSpread(session.spreadId) ? withoutThisYear(text, session.session) : text);
+  const raw = await runToCompletion(apiKey, [{ role: "user", content: prompt }], {
+    fast: true,
+    onText: onText && ((soFar) => onText(clean(soFar))),
+  });
+  return parseCallScript(clean(raw));
 }
 
 export interface SpreadRecommendation {

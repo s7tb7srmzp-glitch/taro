@@ -190,6 +190,7 @@ function checkLength(text: string, min: number, max: number): string[] {
 const SHARED_ENDINGS: [RegExp, string, number][] = [
   [/태도가 어울려요/, "태도가 어울려요", 2],
   [/기 쉬워요/, "~기 쉬워요", 2],
+  [/편이 (더 )?좋아요/, "편이 좋아요", 3],
   [/[이가] 돼요\./, "~이 돼요", 2],
   [/^[^.]*\d{1,2}월이에요\./, "~하는 N월이에요", 4],
   [/^\d{1,2}월은 [^.]*(때예요|달이에요)\./, "N월은 ~때예요", 4],

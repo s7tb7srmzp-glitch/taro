@@ -16,3 +16,12 @@ export function targetYear({ question, date }: SessionInfo): number {
   if (/내년/.test(question)) return base + 1;
   return month >= 11 ? base + 1 : base;
 }
+
+/**
+ * "올해" sent in December means the year that is ending. When the reading is for a later year, says
+ * "새해" instead, which takes the same particles.
+ */
+export function withoutThisYear(text: string, session: SessionInfo): string {
+  const current = Number(session.date.slice(0, 4)) || new Date().getFullYear();
+  return targetYear(session) > current ? text.replace(/올해/g, "새해") : text;
+}
