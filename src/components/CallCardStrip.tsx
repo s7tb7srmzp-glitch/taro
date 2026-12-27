@@ -5,6 +5,7 @@ import { shortLabel } from "../data/spreadLabels";
 import type { CallExtraCard } from "../lib/types";
 import { CardFace } from "./CardFace";
 import { SpreadBoard } from "./SpreadBoard";
+import { analyzeCardMix, formatElementCounts } from "../lib/cardMix";
 
 interface CallCardStripProps {
   spread: SpreadTemplate;
@@ -18,6 +19,7 @@ interface CallCardStripProps {
 export function CallCardStrip({ spread, placements, extraCards, onSlotClick, title = "카드 배열" }: CallCardStripProps) {
   const [expanded, setExpanded] = useState(false);
   const placed = spread.positions.filter((p) => placements[p.id]);
+  const mix = analyzeCardMix(spread, placements);
 
   const extraItems = extraCards.map((x) => {
     const card = CARDS_BY_ID[x.cardId];
@@ -40,6 +42,8 @@ export function CallCardStrip({ spread, placements, extraCards, onSlotClick, tit
           {expanded ? "접기" : "크게 보기"}
         </button>
       </div>
+
+      {mix && <p className="call-card-strip__note">원소 · {formatElementCounts(mix)}</p>}
 
       {expanded ? (
         <>

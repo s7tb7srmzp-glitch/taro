@@ -16,6 +16,7 @@ import { CHAT_SPREADS, CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
 import { CARDS_BY_ID } from "../data/cards";
 import { COLOR_CARDS_BY_ID } from "../data/colorTarot";
 import { getApiKey } from "./settings";
+import { analyzeCardMix, cardMixPromptLines } from "./cardMix";
 import { readTextStream } from "./sse";
 
 const ANTHROPIC_MODEL = "claude-sonnet-5";
@@ -280,6 +281,12 @@ function yearGuidance(overall: string, topic: string): string[] {
 /** Extra reading instructions for spreads whose structure needs a specific comparison. */
 const CALL_SPREAD_GUIDANCE: Record<string, string[]> = {
   "new-year-12": yearGuidance("올해 총운", "올해 전반"),
+  "new-year-fortune": [
+    `이 배열은 신년운세(1월~12월 + 올해의 상황·필요한 자세·전반적인 결과)입니다.`,
+    `- 카드 해석은 달을 계절로 묶지 말고 1월부터 12월까지 달마다 문단 하나씩 쓰고, 이어서 상황·자세·결과를`,
+    `  각각 한 문단으로 쓰세요. 다른 곳의 문단 수 제한보다 이 규칙이 우선합니다.`,
+    `- 각 달 문단 첫 줄은 "N월 · 카드 이름", 다음 줄은 그 달의 흐름과 할 일입니다.`,
+  ],
   "new-year-money": yearGuidance("올해 금전 총운", "금전(수입·지출·저축·투자에서 살필 점)"),
   "new-year-career": yearGuidance("올해 직장 총운", "직장과 일(업무·인간관계·이직이나 취업·평가)"),
   "two-choice": [
@@ -329,6 +336,8 @@ const CALL_QUESTION_RULES = [
 function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadName: string, cards: CallCardLine[]): string {
   const cardLines = formatCardLines(cards);
   const guidance = CALL_SPREAD_GUIDANCE[spreadId];
+  const spread = CHAT_SPREADS_BY_ID[spreadId];
+  const mix = spread ? analyzeCardMix(spread, session.placements) : null;
 
   return [
     `당신은 네이버 엑스퍼트에서 채팅으로만 타로 상담을 하는 상담사를 돕는 보조 도구입니다.`,
@@ -345,13 +354,18 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     cardLines,
     ``,
     ...(guidance ? [...guidance, ``] : []),
+    ...(mix ? [...cardMixPromptLines(mix), ``] : []),
     `다음 형식을 정확히 지켜서, 구분자 줄을 그대로 포함해 작성해주세요 (구분자 앞뒤에 다른`,
     `글자를 붙이지 마세요):`,
     ``,
     `===핵심결론===`,
-    `(첫 답장 메시지: 2~4문장, 공백 포함 150~220자. 첫 문장은 사연을 한 번 짚는 짧은 공감, 둘째`,
-    `문장부터 질문에 직접 답하세요. 선택형 질문이면 각 선택지의 특징을 비교하세요. 과정에`,
-    `어려움이 있다면 한 문장으로 함께 언급하세요.)`,
+    mix
+      ? `(첫 답장 메시지: 4~5문장, 공백 포함 250~350자. 첫 문장은 사연에 대한 짧은 공감, 이어서 가장`
+      : `(첫 답장 메시지: 2~4문장, 공백 포함 150~220자. 첫 문장은 사연을 한 번 짚는 짧은 공감, 둘째`,
+    mix
+      ? `많이 나온 원소의 기운을 중심 카드와 연결하고, 그다음 질문에 직접 답하세요.)`
+      : `문장부터 질문에 직접 답하세요. 선택형 질문이면 각 선택지의 특징을 비교하세요. 과정에`,
+    ...(mix ? [] : [`어려움이 있다면 한 문장으로 함께 언급하세요.)`]),
     `===상세설명===`,
     `(카드 해석 메시지들. 메시지 하나가 문단 하나이고, 문단 사이에는 빈 줄을 하나 넣으세요.`,
     `카드가 7장 이하면 자리마다 문단 하나, 8장 이상이면 관련 있는 자리를 묶어 4~6문단.`,
@@ -1075,6 +1089,7 @@ export async function requestFollowReading(
     const placements = flow.placements ?? {};
     const missing = next.positions.filter((p) => !p.optional && !placements[p.id]);
     if (missing.length > 0) throw new Error(`아직 카드를 고르지 않은 자리가 ${missing.length}곳 있어요.`);
+    const nextMix = analyzeCardMix(next, placements);
     readingLines = [
       `[후속 리딩 — 새 스프레드]`,
       `후속 질문: ${flow.question.trim()}`,
@@ -1083,6 +1098,7 @@ export async function requestFollowReading(
       `이번 스프레드의 자리와 카드 (자리: 카드, 이 자리 의미와 비중으로만 읽으세요):`,
       formatCardLines(spreadCardLines(next, placements)),
       ...(CALL_SPREAD_GUIDANCE[next.id] ? [``, ...CALL_SPREAD_GUIDANCE[next.id]] : []),
+      ...(nextMix ? [``, ...cardMixPromptLines(nextMix)] : []),
     ];
   } else if (kind === "color") {
     const colorIds = flow.colorIds ?? [];
