@@ -17,7 +17,7 @@ const TOPICS: Record<string, string> = {
 };
 
 export function reportTitle(spreadId: string, year: number): string {
-  const names: Record<string, string> = { "new-year-money": "금전운", "new-year-career": "직장운", "new-year-love": "연애운" };
+  const names: Record<string, string> = { "new-year-money": "금전운", "new-year-career": "직장운", "new-year-love": "애정운" };
   return `${year}년 ${names[spreadId] ?? "신년운세"}`;
 }
 
