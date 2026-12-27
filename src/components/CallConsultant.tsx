@@ -367,7 +367,14 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setReportError(null);
     setReportProgress("리포트 글을 준비하고 있어요…");
     try {
-      const written = await requestYearReport(session, spread, placements, setReportProgress);
+      const reading = [script?.coreConclusion, script?.detail, ...reactions.map((r) => r.revision)];
+      const written = await requestYearReport(
+        session,
+        spread,
+        placements,
+        reading.filter(Boolean).join("\n\n"),
+        setReportProgress,
+      );
       if (currentCallRef.current !== callId) return;
       setYearReport(written);
       setSaved(false);
@@ -387,6 +394,8 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     try {
       const result = await requestCallScript(buildSession(), setPreview);
       setScript(result);
+      // The report follows the chat reading, so a new reading needs a new report.
+      setYearReport(null);
       const checked = [result.coreConclusion, result.detail].filter(Boolean).join("\n\n");
       void findProblems({ ...buildSession(), reactions: [], followReadings: [], facts: [] }, checked).then((review) => {
         if (review.length) setScript((now) => (now === result ? { ...now, review } : now));

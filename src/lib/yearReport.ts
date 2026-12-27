@@ -66,7 +66,12 @@ export function drawKey(spread: SpreadTemplate, placements: Record<string, strin
   return spread.positions.map((p) => placements[p.id] ?? "").join(",");
 }
 
-function buildPrompt(session: SessionInfo, spread: SpreadTemplate, placements: Record<string, string>): string {
+function buildPrompt(
+  session: SessionInfo,
+  spread: SpreadTemplate,
+  placements: Record<string, string>,
+  reading: string,
+): string {
   const year = targetYear(session);
   const drawn = new Set(Object.values(placements));
   const samples = SAMPLES.filter((s) => !drawn.has(s.cardId)).slice(0, 5);
@@ -85,6 +90,16 @@ function buildPrompt(session: SessionInfo, spread: SpreadTemplate, placements: R
     `카드 (자리: 카드 — 뜻 (방향)). 주인공은 모두 내담자이고, 뜻과 방향은 상담사가 정한 기준이라 벗어나면 안 됩니다:`,
     ...cards,
     ``,
+    `채팅으로 이미 전한 해석입니다. 내담자는 이 글을 읽었습니다:`,
+    `"""`,
+    reading,
+    `"""`,
+    `리포트는 이 해석과 같은 이야기여야 합니다:`,
+    `- 달마다 핵심, 반가운 달인지 조심스러운 달인지, 권하는 태도를 이 해석과 같게 합니다. "종합"과 "조언"에서 한`,
+    `  말도 그 달에 반영합니다. 살펴보라고 한 일을 바로 움직이라고 쓰거나, 덧붙인 주의를 빠뜨리지 않습니다.`,
+    `- 문장은 옮기지 말고 새로 씁니다. 다른 달 이야기나 할 일처럼 아래 규칙에 어긋나는 부분은 따르지 않습니다.`,
+    `- 카드의 뜻과 어긋나는 부분이 있으면 카드의 뜻을 따릅니다.`,
+    ``,
     `쓰는 순서:`,
     `1. 총운 카드로 ${year}년을 말하는 한 문장을 정합니다.`,
     `2. 그 문장 아래에서 열두 달을 함께 놓고 봅니다. 같은 카드 뜻이라도 이 해 안에서 어떤 달인지가 드러나게 합니다.`,
@@ -96,7 +111,7 @@ function buildPrompt(session: SessionInfo, spread: SpreadTemplate, placements: R
     `가장 피해야 할 것은 열두 달이 같은 틀로 찍어 낸 글처럼 읽히는 것입니다:`,
     `- "~때예요. ~기 쉬워요. ~태도가 어울려요. ~쪽이 나아요."를 달마다 되풀이하지 마세요. "태도가 어울려요"와`,
     `  "~기 쉬워요"는 열두 달을 통틀어 두 번까지만 씁니다.`,
-    `- "N월은 ~때예요/달이에요"로 여는 달은 네 달까지만. 나머지는 장면이나 느낌으로 엽니다.`,
+    `- "N월은 ~때예요/달이에요"로 여는 달은 네 달까지, "~하는 N월이에요"로 여는 달도 네 달까지만 씁니다.`,
     `- 위에 적힌 뜻의 낱말을 그대로 옮기지 말고 생활의 말로 바꾸세요. "불씨를 받는다", "판이 바뀐다", "양손에`,
     `  쥔다", "저울질한다" 대신 실제로 겪는 일로 씁니다.`,
     `- 방향이 안쪽인 카드는 바깥에서 생기는 사건이 아니라 마음에서 일어나는 일로 씁니다.`,
@@ -105,7 +120,10 @@ function buildPrompt(session: SessionInfo, spread: SpreadTemplate, placements: R
     `- 차분한 "~해요"체. 쉬운 말로 짧게 쓰고 비유는 한 편에 하나까지만 씁니다.`,
     `- 총운 5~6문장, 각 달 4~5문장. 달마다 분량을 비슷하게 맞춥니다.`,
     `- 한 방향으로 분명하게 말합니다. "그런 사람을 만나거나 스스로 그렇게 된다"처럼 두 갈래로 쓰지 않습니다.`,
-    `- "~수 있어요", "~보여요", "~것 같아요"는 한 편에 모두 합쳐 한 번까지만 씁니다. 그래도 결과를 약속하지는 않습니다.`,
+    `- "~수 있어요", "~보여요", "~것 같아요"는 한 편에 모두 합쳐 한 번까지만 씁니다. 사건이나 소식을`,
+    `  말하는 문장에 그 한 번을 씁니다. 나머지는 느낌이나 어울리는 태도를 말합니다.`,
+    `- 결과를 약속하지 않습니다. "가장 좋은 선택이 돼요", "성과를 만들어요", "자리를 잡아요"처럼 잘될 것이라고`,
+    `  못 박는 문장으로 끝맺지 않습니다.`,
     `- 할 일을 시키지 않습니다. "적어 보세요", "정리해 보세요" 같은 숙제나 자기계발 조언을 쓰지 않습니다.`,
     `- 카드 이름이나 그림, 상징, 뜻을 설명하지 않습니다. "카드"라는 말도 쓰지 않습니다.`,
     `- 질문하지 않습니다. 위로하려고 흔한 말을 덧붙이지 않습니다.`,
@@ -172,6 +190,8 @@ function checkLength(text: string, min: number, max: number): string[] {
 const SHARED_ENDINGS: [RegExp, string, number][] = [
   [/태도가 어울려요/, "태도가 어울려요", 2],
   [/기 쉬워요/, "~기 쉬워요", 2],
+  [/[이가] 돼요\./, "~이 돼요", 2],
+  [/^[^.]*\d{1,2}월이에요\./, "~하는 N월이에요", 4],
   [/^\d{1,2}월은 [^.]*(때예요|달이에요)\./, "N월은 ~때예요", 4],
 ];
 
@@ -260,13 +280,15 @@ export async function requestYearReport(
   session: SessionInfo,
   spread: SpreadTemplate,
   placements: Record<string, string>,
+  /** What the client was already told in the chat; the report must agree with it. */
+  reading: string,
   onProgress: (message: string) => void,
 ): Promise<YearReport> {
   const apiKey = requireApiKey();
   const year = targetYear(session);
   const draw = drawKey(spread, placements);
   const options = { maxTokens: 16000, effort: "medium", retry: true } as const;
-  const messages: ChatMessage[] = [{ role: "user", content: buildPrompt(session, spread, placements) }];
+  const messages: ChatMessage[] = [{ role: "user", content: buildPrompt(session, spread, placements, reading) }];
 
   onProgress("열두 달을 함께 읽고 있어요…");
   const raw = await runToCompletion(apiKey, messages, {
