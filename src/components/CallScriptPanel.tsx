@@ -18,7 +18,7 @@ export function CallScriptPanel({ loading, error, onGenerate, canGenerate, hint,
         <>
           <div className="call-loading" role="status">
             <span className="call-spinner" aria-hidden="true" />
-            <span>채팅 답변을 쓰는 중이에요… 완성된 메시지부터 복사할 수 있어요.</span>
+            <span>카드를 읽는 중이에요… 카드 해석이 먼저 나오고, 가장 먼저 보낼 첫 답변은 맨 끝에 나와요.</span>
           </div>
           <StreamPreview text={preview} />
         </>
