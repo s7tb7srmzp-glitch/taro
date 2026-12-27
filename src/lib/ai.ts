@@ -10,6 +10,7 @@ import type {
   ExtraCardSuggestion,
   FollowReadingKind,
   Reading,
+  CounselorNote,
 } from "./types";
 import { SPREADS_BY_ID } from "../data/spreads";
 import { CHAT_SPREADS, CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
@@ -456,6 +457,7 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     cardLines,
     ``,
     ...(guidance ? [...guidance, ``] : []),
+    ...(session.counselorNotes?.length ? [...counselorNoteLines(session), ``] : []),
     ...(spread && isYearSpread(spreadId)
       ? [
           ...yearAnswerRules(spread, session.placements),
@@ -872,7 +874,11 @@ function buildCallConversationSoFar(
   }
 
   const messages: ChatMessage[] = [
-    { role: "user", content: buildCallScriptPrompt(session, session.spreadId, spread.name, cards) },
+    // Notes came after the first answer; they are passed in the context block instead.
+    {
+      role: "user",
+      content: buildCallScriptPrompt({ ...session, counselorNotes: undefined }, session.spreadId, spread.name, cards),
+    },
     { role: "assistant", content: serializeCallScript(session.script) },
   ];
 
@@ -936,6 +942,17 @@ function extraCardHistoryLines(session: CallSession): string[] {
   return lines;
 }
 
+/** What the counselor settled by asking directly. Their reading of the cards outranks Claude's. */
+export function counselorNoteLines(session: CallSession): string[] {
+  const notes = session.counselorNotes ?? [];
+  if (notes.length === 0) return [];
+  return [
+    `상담사가 해석을 두고 직접 묻고 정리한 것 (내담자는 모릅니다. 상담사의 의견이 앞선 AI 해석과 다르면 상담사의`,
+    `의견을 따르세요):`,
+    ...notes.map((n) => `· 상담사: ${clip(n.question, 300)} → 정리: ${clip(n.answer, 300)}`),
+  ];
+}
+
 function buildContextBlock(session: CallSession): string {
   const facts = session.facts ?? [];
   const asked = askedQuestions(session);
@@ -953,6 +970,7 @@ function buildContextBlock(session: CallSession): string {
       ? [`보충으로 뽑은 카드 (최초 스프레드 밖):`, ...extras.map((x) => `· ${CARDS_BY_ID[x.cardId]?.nameKo ?? x.cardId} — ${x.label}`)].join("\n")
       : `보충으로 뽑은 카드: 없음`,
     ...extraCardHistoryLines(session),
+    ...counselorNoteLines(session),
     `주의: 앞선 AI 해석은 카드가 보여주는 가능성일 뿐 확정된 사실이 아니에요. 내담자의 실제 발언과`,
     `맞지 않으면 해석을 조정하거나 불확실하다고 분명히 말하세요.`,
   ].join("\n");
@@ -1117,6 +1135,44 @@ export interface CallTurnInput {
 }
 
 /** Suggests what the counselor says next, after the counselor logs the client's reaction. */
+/** Answers the counselor's own question about the reading. Never meant for the client as it is. */
+export async function requestCounselorAnswer(
+  session: CallSession,
+  question: string,
+  onText?: CallOptions["onText"],
+): Promise<CounselorNote> {
+  const spread = requireSpread(session.spreadId);
+  const apiKey = requireApiKey();
+  const messages = buildCallConversationSoFar(session, spread, buildCallCardLines(session, spread));
+  messages.push({
+    role: "user",
+    content: [
+      buildContextBlock(session),
+      ``,
+      `[상담사의 질문] 내담자가 아니라 상담사가 당신에게 직접 묻는 것입니다:`,
+      `"""`,
+      question,
+      `"""`,
+      `- 첫 문장에서 바로 답하고, 카드의 뜻과 방향, 카드끼리 이어지는 이야기로 이유를 설명하세요. 3~6문장, 해요체.`,
+      `- 상담사는 타로를 배운 전문가입니다. 의견이 맞으면 무엇이 맞는지 말하고 앞선 해석을 어떻게 고칠지 정리하세요.`,
+      `  카드와 맞지 않는 점이 있으면 맞장구치지 말고 이유와 함께 분명히 말하세요.`,
+      `- 사연과 카드로 알 수 없는 것은 모른다고 하세요.`,
+      ...SAMPLE_WORDS_RULES,
+      ``,
+      `아래 형식으로 답해주세요. 구분자 줄은 그대로 쓰세요.`,
+      `===답===`,
+      `(상담사에게 하는 답)`,
+      `===보낼말===`,
+      `(상담사가 내담자에게 보낼 글이나 문장을 부탁했거나, 앞에서 보낸 해석을 바로잡아야 할 때만 채팅 메시지 1~3문장.`,
+      ` 아니면 "없음")`,
+    ].join("\n"),
+  });
+  const raw = await runToCompletion(apiKey, messages, { retry: true, effort: "low", maxTokens: 8000, onText });
+  const s = parseSections(raw, ["답", "보낼말"] as const);
+  const message = s?.["보낼말"] ?? "";
+  return { question, answer: s?.["답"] || raw.trim(), message: !message || isNone(message) ? undefined : message };
+}
+
 export async function requestCallFollowUp(
   session: CallSession,
   input: CallTurnInput,

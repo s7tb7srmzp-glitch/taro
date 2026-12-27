@@ -228,6 +228,14 @@ export interface CallReaction extends FollowUp {
   review?: ReviewNote[];
 }
 
+/** A question the counselor asked about the reading, and the private answer. */
+export interface CounselorNote {
+  question: string;
+  answer: string;
+  /** Something worth sending to the client, when there is any. */
+  message?: string;
+}
+
 /** The text of a year report, written apart from the chat messages and editable by the counselor. */
 export interface YearReport {
   year: number;
@@ -265,6 +273,7 @@ export interface CallSession {
   /** Follow-up readings in the order they were made; never overwrites the initial reading. */
   followReadings?: CallFollowReading[];
   yearReport?: YearReport;
+  counselorNotes?: CounselorNote[];
   createdAt: string;
 }
 

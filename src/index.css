@@ -1996,6 +1996,30 @@ button.color-grid__item {
   gap: 8px;
 }
 
+/* the counselor's own questions */
+.ask-assistant .call-fold__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ask-assistant__note {
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(244, 233, 216, 0.15);
+}
+
+.ask-assistant__question,
+.ask-assistant__answer {
+  margin: 0 0 6px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.ask-assistant__question {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
 /* story test page (?test=stories) */
 .story-test {
   max-width: 640px;

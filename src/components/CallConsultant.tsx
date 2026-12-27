@@ -26,6 +26,7 @@ import type {
   ExtraCardFlow,
   ExtraCardLogEntry,
   SessionInfo,
+  CounselorNote,
   YearReport,
 } from "../lib/types";
 import {
@@ -38,11 +39,12 @@ import {
   loadCallDraft,
   clearCallDraft,
 } from "../lib/callStorage";
-import { requestCallScript, requestCallFollowUp, requestFollowReading, requestCallClosing, describeSessionCards } from "../lib/ai";
+import { requestCallScript, requestCallFollowUp, requestFollowReading, requestCallClosing, requestCounselorAnswer, counselorNoteLines, describeSessionCards } from "../lib/ai";
 import type { CallTurnInput } from "../lib/ai";
 import { classifyProposalAnswer, findRepeatedQuestion } from "../lib/callText";
 import { flowMissingSlots, settledStatus } from "../lib/followReading";
 import { reviewMessage } from "../lib/accuracy";
+import { AskAssistant } from "./AskAssistant";
 import { isYearSpread } from "../lib/year";
 import { drawKey, requestYearReport } from "../lib/yearReport";
 import { hasApiKey } from "../lib/settings";
@@ -149,6 +151,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   /** The reply being written for the initial or a follow-up reading. */
   const [preview, setPreview] = useState("");
   const [showReport, setShowReport] = useState(false);
+  const [counselorNotes, setCounselorNotes] = useState<CounselorNote[]>([]);
   const [yearReport, setYearReport] = useState<YearReport | null>(null);
   const [reportProgress, setReportProgress] = useState<string | null>(null);
   const [reportError, setReportError] = useState<string | null>(null);
@@ -201,7 +204,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     if (step !== "live" || !spreadId) return;
     saveCallDraft({ call: buildSession(), saved });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, callId, session, spreadId, placements, script, reactions, extraCards, facts, closing, extraFlow, extraLog, followReadings, yearReport, saved]);
+  }, [step, callId, session, spreadId, placements, script, reactions, extraCards, facts, closing, extraFlow, extraLog, followReadings, yearReport, counselorNotes, saved]);
 
   useEffect(() => {
     if (!scrollToReplyRef.current) return;
@@ -259,6 +262,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setReactions([]);
     setExtraCards([]);
     setFacts([]);
+    setCounselorNotes([]);
     setYearReport(null);
     setReportError(null);
     setClosing(null);
@@ -287,6 +291,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setFacts(s.facts ?? []);
     setClosing(s.closing ?? null);
     setYearReport(s.yearReport ?? null);
+    setCounselorNotes(s.counselorNotes ?? []);
     setClosingError(null);
     resetExtra(resumeFlow(s.extraFlow), s.extraCardLog ?? [], s.followReadings ?? []);
     setError(null);
@@ -310,6 +315,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setReactions([]);
     setExtraCards([]);
     setFacts([]);
+    setCounselorNotes([]);
     setYearReport(null);
     setReportError(null);
     setClosing(null);
@@ -356,6 +362,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       extraCardLog: extraLog,
       followReadings,
       yearReport: yearReport ?? undefined,
+      counselorNotes: counselorNotes.length ? counselorNotes : undefined,
       createdAt: new Date().toISOString(),
     };
   }
@@ -372,7 +379,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setReportError(null);
     setReportProgress("리포트 글을 준비하고 있어요…");
     try {
-      const reading = [script?.coreConclusion, script?.detail, ...reactions.map((r) => r.revision)];
+      const reading = [script?.coreConclusion, script?.detail, ...reactions.map((r) => r.revision), ...counselorNoteLines(buildSession())];
       const written = await requestYearReport(
         session,
         spread,
@@ -507,6 +514,13 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     if (reply.newFacts.length > 0) setFacts((prev) => mergeFacts(prev, reply.newFacts));
     setSaved(false);
     scrollToReplyRef.current = true;
+  }
+
+  async function handleCounselorQuestion(question: string, onText: (textSoFar: string) => void) {
+    const note = await requestCounselorAnswer(buildSession(), question, onText);
+    if (currentCallRef.current !== callId) return;
+    setCounselorNotes((prev) => [...prev, note]);
+    setSaved(false);
   }
 
   async function handleAskReaction(input: CallTurnInput, onText: (textSoFar: string) => void) {
@@ -1014,6 +1028,13 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
               disabled={loading || closingLoading || extraFlow?.status === "interpreting"}
               proposalPending={extraFlow?.status === "proposed"}
               onAcceptProposal={() => handleAcceptProposal("remark")}
+            />
+            <AskAssistant notes={counselorNotes} disabled={loading}
+              onRemove={(note) => {
+                setCounselorNotes((prev) => prev.filter((n) => n !== note));
+                setSaved(false);
+              }}
+              onAsk={handleCounselorQuestion}
             />
             <div className="call-actions no-print">
               <button type="button" className="btn btn--ghost" onClick={handleStartFollowReading} disabled={!!extraFlow}>
