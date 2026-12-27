@@ -1,8 +1,8 @@
 import type { SpreadTemplate } from "../data/spreads";
 import { INTENDED_OVERLAPS, LABEL_ABOVE, shortLabel } from "../data/spreadLabels";
 
-/** width / height of every card image (the real card art is ~1115 x 1920). */
-export const CARD_RATIO = 0.58;
+/** width / height of every card image (public/cards are 420 x 700). */
+export const CARD_RATIO = 0.6;
 
 /**
  * All sizes below are in "board units": the board is 100 units wide, so they map straight onto
