@@ -15,7 +15,7 @@ import type {
 import { SPREADS_BY_ID } from "../data/spreads";
 import { CHAT_SPREADS, CHAT_SPREADS_BY_ID } from "../data/chatSpreads";
 import { CARDS_BY_ID } from "../data/cards";
-import { cardCoreText } from "../data/cardCore";
+import { counselorReading } from "../data/counselorReadings";
 import { COLOR_CARDS_BY_ID } from "../data/colorTarot";
 import { getApiKey } from "./settings";
 import { analyzeCardMix, cardMixPromptLines } from "./cardMix";
@@ -223,6 +223,7 @@ export async function requestFollowUp(reading: Reading, question: string): Promi
 
 const SCRIPT_LABELS = [
   "판단",
+  "리딩",
   "핵심결론",
   "상세설명",
   "가이드유형",
@@ -238,6 +239,7 @@ const SCRIPT_LABELS = [
 ] as const;
 const REPLY_LABELS = [
   "판단",
+  "리딩",
   "할말",
   "질문유형",
   "다음질문",
@@ -259,7 +261,7 @@ const CLOSING_LABELS = ["공감", "핵심흐름", "한마디", "돌봄", "인사
 /** How many recent live turns are replayed verbatim; older ones are folded into a short summary. */
 const RECENT_TURNS = 6;
 
-type CallCardLine = { position: string; weight: number; card: string; core: string };
+type CallCardLine = { position: string; weight: number; card: string };
 
 function requireSpread(spreadId: string) {
   const spread = CHAT_SPREADS_BY_ID[spreadId];
@@ -273,7 +275,7 @@ function spreadCardLines(spread: ReturnType<typeof requireSpread>, placements: R
     .filter((p) => placements[p.id])
     .map((p) => {
       const card = CARDS_BY_ID[placements[p.id]];
-      return { position: p.label, weight: p.weight ?? 2, card: card?.nameKo ?? "?", core: cardCoreText(placements[p.id]) };
+      return { position: p.label, weight: p.weight ?? 2, card: card?.nameKo ?? "?" };
     });
 }
 
@@ -282,7 +284,16 @@ function buildCallCardLines(session: CallSession, spread: ReturnType<typeof requ
 }
 
 function formatCardLines(cards: CallCardLine[]): string {
-  return cards.map((c) => `- ${c.position} (비중 ${c.weight}/3, 3이 핵심): ${c.card} — ${c.core}`).join("\n");
+  return cards.map((c) => `- ${c.position} (비중 ${c.weight}/3, 3이 핵심): ${c.card}`).join("\n");
+}
+
+/** The counselor's own way of reading the cards at hand, when they have told us one. */
+function counselorReadingLines(cardIds: string[]): string[] {
+  const known = [...new Set(cardIds)].flatMap((id) => {
+    const reading = counselorReading(id);
+    return reading ? [`- ${CARDS_BY_ID[id]?.nameKo ?? id}: ${reading}`] : [];
+  });
+  return known.length ? [`상담사가 이 카드를 보는 눈 (방향을 따르되, 이 말만 되풀이하며 좁히지 마세요):`, ...known] : [];
 }
 
 /** Year spreads keep one message per month instead of grouping positions. */
@@ -308,12 +319,13 @@ export function describeSessionCards(session: CallSession): string {
   const readings = session.followReadings ?? [];
   return [
     spread ? formatCardLines(buildCallCardLines(session, spread)) : "",
+    ...counselorReadingLines(Object.values(session.placements)),
     ...readings.map((r) => {
       const next = r.spreadId ? CHAT_SPREADS_BY_ID[r.spreadId] : undefined;
       const title = `[후속 리딩 ${r.order} — 질문: ${r.question}]`;
       if (r.kind === "color") return [title, ...colorCardLines(r.colorIds ?? [])].join("\n");
       if (r.kind === "spread" && next) return [title, formatCardLines(spreadCardLines(next, r.placements ?? {}))].join("\n");
-      return [title, ...(r.cardIds ?? []).map((id) => `- 보충 카드: ${CARDS_BY_ID[id]?.nameKo ?? id} — ${cardCoreText(id)}`)].join("\n");
+      return [title, ...(r.cardIds ?? []).map((id) => `- 보충 카드: ${CARDS_BY_ID[id]?.nameKo ?? id}`)].join("\n");
     }),
   ]
     .filter(Boolean)
@@ -395,46 +407,34 @@ const ONE_PLAN_RULES = [
   `- 새로 알게 된 사실(누가 먼저 연락하는지, 언제 만났는지)이 어느 쪽을 가리키는지 답에 쓰세요.`,
 ];
 
+/** Read first, freely; the messages are drawn from this. Without it the cards shrink to one keyword each. */
+const FREE_READING_FORMAT = [
+  `===리딩===`,
+  `(상담사만 보는 리딩입니다. 형식, 분량, 말투를 잊고 오래 타로를 봐 온 상담사로서 이 카드들을 충분히 읽으세요.`,
+  `카드 한 장에는 여러 얼굴이 있습니다. 흔한 키워드 하나로 끝내지 말고, 이 사연과 이 자리에서 살아나는 얼굴을`,
+  `찾으세요. 그림 속 인물의 자세와 시선, 숫자와 원소, 옆 카드와 주고받는 이야기까지 함께 보고, 카드 전체가`,
+  `들려주는 하나의 이야기와 내담자의 질문에 대한 답에 이르세요. 사연에 없는 분야로 좁히지도 마세요. 이를테면`,
+  `컵이 나왔다고 늘 연애나 감정 이야기는 아닙니다. 10~20문장, 카드가 많으면 더 길어도 됩니다.)`,
+];
+
 const SUBJECT_RULES = [
-  `주인공 원칙:`,
-  `- 카드 옆에 적힌 "뜻 (방향)"은 상담사가 정한 기준입니다. 이 뜻과 방향에서 벗어나지 마세요.`,
-  `- 카드는 그 자리의 주인공 이야기입니다. 자리 이름에 사람이 드러나면(나, 상대방) 그 사람이 주인공이고,`,
-  `  자리 이름만으로 알 수 없으면 질문의 답을 쥔 쪽이 주인공입니다.`,
-  `- 상대방은 연인만이 아니라 사연에 나오는 다른 모든 사람입니다(친구, 동료, 가족, 이웃 등). 사연을 보낸 사람이`,
-  `  내담자라는 이유로 내담자를 고르지 마세요. 다른 사람의 마음, 의도, 행동을 물으면 상대방입니다.`,
-  `- 사연에 다른 사람이 나와도 "내가 어떻게 할지"를 물으면 내담자입니다.`,
-  `- "그 사람의 마음이 궁금해요"는 상대방, "이직·승진·합격이 될까요"의 결과는 평가하는 쪽(회사, 심사하는`,
-  `  사람), 앞으로의 운이나 내가 할 선택은 내담자가 주인공입니다.`,
-  `- 주인공이 상대방이나 평가하는 쪽이면 방향도 그쪽 기준입니다. 그들의 "밖"에 내담자가 있습니다. 예를 들어`,
-  `  펜타클 에이스는 내담자에게는 "기회가 온다", 상대방에게는 "내담자를 놓치기 아까운 사람으로 본다",`,
-  `  평가하는 쪽에게는 "자리나 조건을 내줄 뜻이 있다"입니다.`,
-  `- "자리별"에서 정한 주인공을 핵심결론, 종합, 마무리까지 지키세요. 내담자 자리에 놓인 카드의 불안이나 혼란을`,
-  `  결론에서 상대방의 마음으로 옮겨 쓰지 마세요.`,
-  `- 누구 이야기인지 문장에 드러내세요("그분은", "회사 쪽에서는"). 상대방이나 평가하는 쪽을 읽은 뒤에는`,
-  `  그래서 내담자에게 어떤 의미인지로 마무리하세요.`,
-  `- "될까요?"라고 물으면 어느 쪽으로 기우는지 분명히 말하되 결과를 약속하지 마세요.`,
-  `- 코트 카드는 "그런 사람을 만나거나 스스로 그렇게 된다"처럼 두 갈래로 쓰지 말고 한쪽만 고르세요.`,
+  `누구의 이야기인지:`,
+  `- 자리 이름에 사람이 드러나면 그 사람, 아니면 질문의 답을 쥔 쪽이 카드의 주인공입니다. 다른 사람의 마음이나`,
+  `  행동을 물으면 상대방(연인, 친구, 동료, 가족 모두), 합격이나 승진은 평가하는 쪽, 앞으로의 운과 내 선택은`,
+  `  내담자입니다. 주인공이 바뀌면 같은 카드도 그 사람의 자리에서 읽습니다.`,
+  `- 정한 주인공을 마무리까지 지키고 누구 이야기인지 문장에 드러내세요. 다른 사람을 읽은 뒤에는 그래서`,
+  `  내담자에게 어떤 의미인지로 맺으세요.`,
 ];
 
 const CALL_READING_RULES = [
-  `해석 원칙:`,
-  `- 카드 한 장의 사전적 의미보다 "그 카드가 놓인 자리의 역할"과 "카드끼리의 관계(흐름,`,
-  `  대비, 충돌)"를 우선해서 읽으세요. 비중이 높은 자리를 중심축으로 삼으세요.`,
-  `- 과정 자리 카드와 결과 자리 카드가 어떻게 이어지는지를 중요하게 다루세요. 결과 카드가`,
-  `  긍정적이어도 과정·장애 자리에 어려움이 보이면 반드시 함께 설명하세요.`,
-  `- "긍정 카드/부정 카드"라는 단순 분류만으로 결론을 내리지 마세요. 부정적인 의미의 카드를`,
-  `  억지로 긍정적으로 바꾸지 말고, 어려움은 어려움대로 말한 뒤 대처 방법을 덧붙이세요.`,
-  `- "다 잘될 거예요" 같은 막연하고 뭉뚱그린 위로를 반복하지 마세요.`,
-  `- 카드가 보여주는 가능성과 현실에서 확정된 사실을 구분하세요. 카드에 나타나지 않은 사실이나`,
-  `  내담자·상대방의 감정을 단정하지 말고, 상대방의 마음이나 미래는 "~일 가능성이 보여요"처럼`,
-  `  가능성과 경향으로 표현하세요. 근거 없이 미래를 단정하지 마세요.`,
-  `- 의료·법률·재정 문제는 특정 결정을 지시하지 마세요 (예: "지금 투자하세요", "약은 끊으세요").`,
-  `- 내담자에게 보내는 글에 "카드만으로 단정하지 마시고", "전문가와 상의하세요" 같은 면책·주의`,
-  `  문구를 붙이지 마세요. 분위기가 무거워지고 타로 상담이 가벼운 재미처럼 들립니다. 내담자가 병`,
-  `  증상, 법적 분쟁, 큰 빚이나 투자 손실, 자해 위험처럼 실제로 중대한 일을 말했을 때만 한 문장으로`,
-  `  부드럽게 도움받을 곳을 권하세요.`,
-  `- 조언은 가볍고 다정한 말투로, 바로 해볼 수 있는 구체적인 행동으로 쓰세요 (예: "큰 지출은`,
-  `  하루만 묵혔다가 결제하기"). "균형 있게", "신중하게" 같은 추상적인 말로 끝내지 마세요.`,
+  `꼭 지킬 것:`,
+  `- 물은 것에 분명히 답합니다. 어느 쪽으로 기우는지 한쪽으로 말하되, 결과를 약속하지는 않습니다.`,
+  `- 사연에 없는 사건이나 사정을 지어내지 않고, 상대방의 마음은 가능성으로 말합니다.`,
+  `- 어려운 카드는 억지로 좋게 바꾸지도, 겁주지도 않습니다. 어려움을 말하고 그것을 지나는 힘까지 말합니다.`,
+  `- 조언은 바로 해 볼 수 있는 구체적인 행동으로, 가볍고 다정하게 씁니다. 의료, 법률, 재정의 결정을 지시하지`,
+  `  않습니다.`,
+  `- "카드만으로 단정하지 마시고", "전문가와 상의하세요" 같은 면책 문구를 붙이지 않습니다. 병, 법적 분쟁, 큰 빚,`,
+  `  자해 위험처럼 중대한 일을 말했을 때만 한 문장으로 부드럽게 도움받을 곳을 권합니다.`,
   `- 마크다운 문법(#, *, -, --- 등)을 쓰지 말고 일반 텍스트와 줄바꿈만 사용하세요.`,
 ];
 
@@ -467,14 +467,15 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     `내담자의 사연·질문: ${session.session.question || "(사연 없음)"}`,
     `스프레드: ${spreadName}`,
     ``,
-    `배치된 카드 (자리: 카드 — 뜻 (방향)):`,
+    `배치된 카드 (자리: 카드, 모두 정방향):`,
     cardLines,
+    ...counselorReadingLines(Object.values(session.placements)),
     ``,
     ...(guidance ? [...guidance, ``] : []),
     ...(session.counselorNotes?.length ? [...counselorNoteLines(session), ``] : []),
     ...(spread && isYearSpread(spreadId)
       ? [
-          ...yearAnswerRules(spread, session.placements),
+          ...yearAnswerRules(spread),
           `- 핵심결론에서 공감 한 문장 다음에 바로 이 답을 달 이름과 함께 말하세요. 원소 이야기는 그 뒤에 한 문장만.`,
           `- 상세설명의 맨 앞, 총운보다 먼저 "질문에 대한 답" 문단(첫 줄은 "질문에 대한 답", 다음 줄부터 5~7문장)을`,
           `  쓰세요. "종합"은 열두 달을 이어지는 이야기로 묶고, "종합"과 "조언"의 달도 이 답과 똑같아야 합니다.`,
@@ -482,6 +483,7 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
         ]
       : []),
     ...(mix ? [...cardMixPromptLines(mix), ``] : []),
+    `먼저 "판단"과 "리딩"을 상담사만 보게 쓰고, 그 리딩을 바탕으로 내담자에게 보낼 글을 씁니다.`,
     `다음 형식을 정확히 지켜서, 구분자 줄을 그대로 포함해 작성해주세요 (구분자 앞뒤에 다른`,
     `글자를 붙이지 마세요):`,
     ``,
@@ -490,7 +492,9 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     ...(isYearSpread(spreadId)
       ? [`한 해의 이야기: (열두 달을 서너 대목으로 묶어 한 줄로)`, `정해지는 때: (몇 월쯤, 그대로 두면 어느 쪽으로)`]
       : []),
+    ...FREE_READING_FORMAT,
     `===핵심결론===`,
+    `(여기부터는 위의 리딩에서 내담자에게 가장 필요한 이야기를 골라 옮깁니다. 키워드로 줄이지 마세요.)`,
     mix
       ? `(첫 답장 메시지: 4~5문장, 공백 포함 250~350자. 첫 문장은 사연에 대한 짧은 공감, 이어서 가장`
       : `(첫 답장 메시지: 2~4문장, 공백 포함 150~220자. 첫 문장은 사연을 한 번 짚는 짧은 공감, 둘째`,
@@ -511,14 +515,6 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     `(확인 질문·심화 질문이면 채팅으로 보낼 질문 한 문장만. 상담 마무리면 마무리 연결 메시지 1~2문장.)`,
     `===마무리===`,
     `(상담을 자연스럽게 마무리하는 채팅 인사 1~2문장.)`,
-    `===카드키워드===`,
-    `(카드별 핵심 키워드. 한 줄에 "자리: 카드 — 키워드 2~3개" 형식)`,
-    `===위치근거===`,
-    `(왜 그렇게 읽었는지 가장 중요한 자리 2~3개만 한 줄씩)`,
-    `===카드관계===`,
-    `(카드끼리의 흐름·대비·충돌을 한 문장)`,
-    `===결론근거===`,
-    `(핵심결론이 어떤 자리·카드에서 나왔는지 한 문장)`,
     `===주의점===`,
     `(단정하면 안 되는 부분을 한 문장)`,
     ``,
@@ -527,7 +523,7 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     ...ONE_PLAN_RULES,
     ...CALL_QUESTION_RULES,
     `- "핵심결론"/"상세설명"/"가이드"/"마무리"는 채팅창에 그대로 붙여 보낼 메시지입니다.`,
-    `  카드키워드~주의점은 상담사만 보는 메모이므로 짧은 설명조로 쓰세요.`,
+    `  "판단", "리딩", "주의점"은 상담사만 봅니다.`,
   ].join("\n");
 }
 
@@ -574,6 +570,7 @@ function serializeCallScript(script: CallScript): string {
   const notes = script.notes;
   return [
     ...(script.judgment ? [`===판단===`, script.judgment] : []),
+    ...(script.reading ? [`===리딩===`, script.reading] : []),
     `===핵심결론===`,
     script.coreConclusion,
     `===상세설명===`,
@@ -655,6 +652,7 @@ export function parseCallScript(raw: string): CallScript {
     guide: kind && (guideText || kind === "close") ? { kind, text: guideText } : undefined,
     notes: hasNotes ? noteParts : undefined,
     judgment: s["판단"] || undefined,
+    reading: s["리딩"] || undefined,
   };
 }
 
@@ -1088,6 +1086,7 @@ export async function requestCallScript(session: CallSession, onText?: CallOptio
   };
   const raw = await runToCompletion(apiKey, [{ role: "user", content: prompt }], {
     fast: true,
+    maxTokens: 8000,
     onText: onText && ((soFar) => onText(clean(soFar))),
   });
   return parseCallScript(clean(raw));
@@ -1250,6 +1249,8 @@ function followReadingFormat(kind: FollowReadingKind): string {
     ``,
     `===판단===`,
     `(먼저 한 줄로: 후속 질문이 묻는 것 한 가지 / 그 답의 주인공은 누구인지. 상담사만 봅니다.)`,
+    `===리딩===`,
+    `(상담사만 봅니다. 새로 나온 카드를 흔한 키워드 하나로 줄이지 말고, 앞의 카드와 이어 자유롭게 읽으세요. 5~10문장)`,
     `===핵심결론===`,
     `(채팅으로 먼저 보낼 메시지: 후속 질문에 대한 결론 2~3문장. 첫 문장에서 직접 답하고, 가능성으로)`,
     `===카드해석===`,
@@ -1336,6 +1337,7 @@ export async function requestFollowReading(
       `새 스프레드: ${next.name} — ${next.summary}`,
       `이번 스프레드의 자리와 카드 (자리: 카드, 이 자리 의미와 비중으로만 읽으세요):`,
       formatCardLines(spreadCardLines(next, placements)),
+      ...counselorReadingLines(Object.values(placements)),
       ...(CALL_SPREAD_GUIDANCE[next.id] ? [``, ...CALL_SPREAD_GUIDANCE[next.id]] : []),
       ...(nextMix ? [``, ...cardMixPromptLines(nextMix)] : []),
     ];
@@ -1356,7 +1358,8 @@ export async function requestFollowReading(
       `후속 질문: ${flow.question.trim()}`,
       `목적: ${flow.purpose?.trim() || "(상담사가 따로 적지 않음)"}`,
       `새로 뽑은 보충 카드 (최초 스프레드 카드와 별개):`,
-      ...flow.cardIds.map((id, i) => `보충 카드 ${i + 1}: ${CARDS_BY_ID[id]?.nameKo ?? id} — ${cardCoreText(id)}`),
+      ...flow.cardIds.map((id, i) => `보충 카드 ${i + 1}: ${CARDS_BY_ID[id]?.nameKo ?? id}`),
+      ...counselorReadingLines(flow.cardIds),
     ];
   }
 

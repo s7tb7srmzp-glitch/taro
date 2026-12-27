@@ -45,6 +45,8 @@ import { classifyProposalAnswer, findRepeatedQuestion } from "../lib/callText";
 import { flowMissingSlots, settledStatus } from "../lib/followReading";
 import { reviewMessage } from "../lib/accuracy";
 import { AskAssistant } from "./AskAssistant";
+import { CopyButton } from "./ChatMessages";
+import { handoffText } from "../lib/handoff";
 import { MyQuestion } from "./MyQuestion";
 import { isYearSpread } from "../lib/year";
 import { drawKey, requestYearReport } from "../lib/yearReport";
@@ -959,6 +961,9 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
             hint={generateHint}
             preview={preview}
           />
+          {spread && canGenerate && (
+            <CopyButton text={handoffText(session, spread, placements)} label="📋 카드와 사연 복사 (지피티에 넘길 때)" />
+          )}
           <div className="call-actions no-print">
             <button type="button" className="btn" onClick={handleSave}>
               {saved ? "저장됨 ✓" : "저장"}
@@ -989,6 +994,9 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
                   extraCards={extraCards}
                   onSlotClick={handleSlotClick}
                 />
+              )}
+              {spread && (
+                <CopyButton text={handoffText(session, spread, placements)} label="📋 카드와 사연 복사 (지피티에 넘길 때)" />
               )}
 
               <section className="call-zone" aria-label="카드 해석">

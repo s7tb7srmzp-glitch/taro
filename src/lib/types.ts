@@ -49,6 +49,8 @@ export interface CallScript {
   notes?: CallNotes;
   /** How the story was read before writing: whose cards these are, what is asked, what is known. */
   judgment?: string;
+  /** The free reading the messages were drawn from. Only the counselor sees it. */
+  reading?: string;
   /** Set only when the background check found something. */
   review?: ReviewNote[];
 }

@@ -24,7 +24,7 @@ export function parseReview(raw: string, message: string): ReviewNote[] {
  */
 export async function reviewMessage(input: {
   story: string;
-  /** Cards with their position, name, meaning and direction. */
+  /** Cards with their position and name, and how the counselor reads them where they said so. */
   cards: string;
   /** What the client said during the chat, and the facts confirmed so far. */
   known: string;
@@ -36,7 +36,7 @@ export async function reviewMessage(input: {
     `내담자의 사연:`,
     input.story || "(사연 없음)",
     ``,
-    `카드 (자리: 카드 — 뜻 (방향)). 뜻과 방향은 상담사가 정한 기준입니다:`,
+    `카드 (자리: 카드):`,
     input.cards,
     ``,
     `상담 중 내담자가 한 말과 확인된 사실:`,
@@ -48,8 +48,7 @@ export async function reviewMessage(input: {
     `"""`,
     ``,
     `아래에 분명히 해당하는 문장만 고르세요.`,
-    `1. 카드의 뜻이나 방향과 반대로 읽었다. 방향은 그 자리의 주인공(내담자, 상대방, 평가하는 쪽) 기준이라`,
-    `   주인공이 상대방이면 "밖"에 내담자가 있다.`,
+    `1. 카드를 정반대로 읽었다. 타로에서 통하는 여러 뜻 가운데 하나라면 흔한 키워드와 달라도 괜찮다.`,
     `2. 주인공을 잘못 보았다. 상대방의 마음을 물었는데 내담자의 마음으로 읽은 경우 등.`,
     `3. 내담자가 말하지 않은 일을 이미 있었던 사실처럼 썼다. 가능성으로 말한 것은 괜찮다.`,
     `4. 글 안에서, 또는 앞에서 한 말과 서로 어긋난다.`,

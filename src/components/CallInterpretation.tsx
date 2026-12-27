@@ -59,6 +59,12 @@ export function CallInterpretation({ script, reactions, facts, onRemoveFact }: C
               <p>{script.judgment}</p>
             </section>
           )}
+          {script.reading && (
+            <section className="call-note">
+              <h4>카드를 이렇게 읽었어요</h4>
+              <p>{script.reading}</p>
+            </section>
+          )}
           {script.notes ? (
             NOTE_SECTIONS.filter((s) => script.notes![s.key]).map((s) => (
               <section key={s.key} className="call-note">

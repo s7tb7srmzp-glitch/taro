@@ -60,15 +60,23 @@ export function yearStoryRules(): string[] {
  * What a year reading must settle: the client's own question, with the months that answer it. Shared by
  * the chat reading and the report.
  */
-export function yearAnswerRules(spread: SpreadTemplate, placements: Record<string, string>): string[] {
+export function yearAnswerRules(
+  spread: SpreadTemplate,
+  /** Adds the months sorted by the direction of their card. Left out in chat, where the reading decides. */
+  placements?: Record<string, string>,
+): string[] {
   return [
     ...yearStoryRules(),
     ``,
     `[질문에 대한 답] 내담자가 가장 알고 싶은 것에 분명히 답하는 것이 이 상담의 목적입니다.`,
-    `앱이 카드의 방향으로 나눈 달입니다:`,
-    ...monthsByMove(spread, placements),
-    `- 이 표로 "누가 먼저 움직이는 쪽인지"와 "언제가 좋은지"를 정하세요. 총운의 방향도 함께 봅니다. 표는 방향만`,
-    `  나눈 것이니, 뜻이 성급하거나 거칠거나 상처를 주는 카드의 달은 권하지 마세요.`,
+    ...(placements
+      ? [
+          `앱이 카드의 방향으로 나눈 달입니다:`,
+          ...monthsByMove(spread, placements),
+          `- 이 표로 "누가 먼저 움직이는 쪽인지"와 "언제가 좋은지"를 정하세요. 총운의 방향도 함께 봅니다. 표는 방향만`,
+          `  나눈 것이니, 뜻이 성급하거나 거칠거나 상처를 주는 카드의 달은 권하지 마세요.`,
+        ]
+      : [`- 리딩에서 읽은 한 해의 이야기로 누가 먼저 움직이는 쪽인지, 언제가 좋은지를 정하세요.`]),
     `- 시작하거나 말을 꺼내기 좋은 달은 흐려지고 식는 달, 결론이 드러나는 달보다 앞에서 고르세요. 결론이 드러나는`,
     `  달은 결과를 보는 때이지 새로 시작하는 때가 아닙니다.`,
     `- 답에는 이 다섯 가지를 모두 넣으세요: (1) 어느 쪽인지 한쪽으로, (2) 가장 좋은 달 하나와 그다음 달 하나,`,
