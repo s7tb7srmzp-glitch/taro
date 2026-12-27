@@ -256,6 +256,8 @@ export interface YearReport {
   answer?: { line: string; body: string; months: number[] };
   /** January to December. */
   months: { line: string; body: string }[];
+  /** The months to remember, grouped in three (see momentNames), and one line of advice for the year. */
+  moments?: { groups: { months: number[]; reason: string }[]; advice: string };
   closing: string;
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type FocusEvent, type ReactNode } from "react";
 import type { CardDef } from "../data/cards";
-import { reportTitle } from "../lib/yearReport";
+import { momentNames, reportTitle } from "../lib/yearReport";
 import type { SessionInfo, YearReport } from "../lib/types";
 import { Crescent, Envelope, NightSky } from "./NightLetterArt";
 import "@fontsource/nanum-myeongjo/800.css";
@@ -42,7 +42,8 @@ export function YearReportPages({
   const rootRef = useRef<HTMLElement>(null);
   const lastOverflow = useRef("");
   const name = session.querentName.trim();
-  const { year, answer } = report;
+  const { year, answer, moments } = report;
+  const names = momentNames(spreadId);
   const title = report.title ?? reportTitle(spreadId, year);
   const to = report.to ?? (name ? `${name}님께` : "당신께");
   const letter =
@@ -81,6 +82,11 @@ export function YearReportPages({
   const editMonth = (index: number, field: "line" | "body") =>
     edit(report.months[index][field], (text) => ({
       months: report.months.map((m, i) => (i === index ? { ...m, [field]: text } : m)),
+    }));
+
+  const editGroup = (index: number) =>
+    edit(moments?.groups[index].reason ?? "", (reason) => ({
+      moments: moments && { ...moments, groups: moments.groups.map((g, i) => (i === index ? { ...g, reason } : g)) },
     }));
 
   return (
@@ -175,6 +181,26 @@ export function YearReportPages({
           <Crescent className="yr-mark" />
         </Page>
       ))}
+
+      {moments && (
+        <Page name="기억해야 할 순간" kind="summary">
+          <h2>{year}년, 기억해야 할 순간</h2>
+          <div className="yr-paper">
+            <ol className="yr-moments">
+              {moments.groups.map((group, i) => (
+                <li key={i}>
+                  <p className="yr-moments__title">
+                    {names[i]} · {group.months.map((m) => `${m}월`).join(", ")}
+                  </p>
+                  <p {...editGroup(i)}>{group.reason}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="yr-moments__title yr-moments__advice">{year}년의 핵심 조언</p>
+            <p {...edit(moments.advice, (advice) => ({ moments: { ...moments, advice } }))}>{moments.advice}</p>
+          </div>
+        </Page>
+      )}
 
       <Page name="열두 달의 한마디" kind="summary">
         <h2>{year}년, 열두 달의 한마디</h2>

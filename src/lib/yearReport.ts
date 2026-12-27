@@ -4,11 +4,16 @@ import type { SpreadTemplate } from "../data/spreads";
 import { SAMPLE_WORDS_RULES, parseSections, requireApiKey, runToCompletion, type ChatMessage } from "./ai";
 import type { SessionInfo, YearReport } from "./types";
 import { loveStatusRules } from "./loveStatus";
-import { targetYear } from "./year";
-import { yearAnswerRules } from "./yearAnswer";
+import { hasOwnQuestion, targetYear } from "./year";
+import { yearAnswerRules, yearStoryRules } from "./yearAnswer";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
-const LABELS = ["새해문장", "총운", "질문한마디", "질문답", "질문달", ...MONTHS.flatMap((m) => [`${m}월한마디`, `${m}월`]), "맺는말"];
+const LABELS = ["새해문장", "총운", "질문한마디", "질문답", "질문달", ...MONTHS.flatMap((m) => [`${m}월한마디`, `${m}월`]),
+  ...[1, 2, 3].flatMap((n) => [`시기${n}달`, `시기${n}이유`]),
+  "핵심조언",
+  "맺는말",
+  "읽기",
+];
 
 const TOPICS: Record<string, string> = {
   "new-year-12": "한 해의 전반적인 운",
@@ -16,6 +21,13 @@ const TOPICS: Record<string, string> = {
   "new-year-career": "일과 직장의 운. 모든 카드를 일과 관련지어 읽습니다",
   "new-year-love": "연애와 애정의 운. 모든 카드를 사랑과 관계에 관련지어 읽습니다",
 };
+
+/** What the three groups of months to remember are called, in order. */
+export function momentNames(spreadId: string): [string, string, string] {
+  if (spreadId === "new-year-love") return ["마음을 열 시기", "마음을 살필 시기", "관계가 깊어질 시기"];
+  if (spreadId === "new-year-career") return ["기회를 잡을 시기", "신중할 시기", "성과에 집중할 시기"];
+  return ["기회에 주목할 시기", "신중할 시기", "결실에 집중할 시기"];
+}
 
 export function reportTitle(spreadId: string, year: number): string {
   const names: Record<string, string> = { "new-year-money": "금전운", "new-year-career": "직장운", "new-year-love": "애정운" };
@@ -29,8 +41,8 @@ export function reportTitle(spreadId: string, year: number): string {
 const SAMPLES = [
   {
     cardId: "pip-pentacles-02",
-    line: "2027년은 손은 바빠도 발걸음은 가벼운 해",
-    body: "2027년은 한 가지에만 매달리기 어려운 해예요. 일과 돈, 사람과 나 자신까지 챙길 것이 나뉘고, 그때마다 순서를 바꾸게 될 수 있어요. 한쪽이 잘 풀리는 동안 다른 쪽이 더디게 느껴지기도 해요. 그래도 2027년은 하나를 버리지 않고 번갈아 챙기면 되는 해예요. 계획이 조금씩 달라지는 것도 이 해에는 자연스러워요. 모든 것을 똑같이 잘하려는 마음을 내려놓으면 한결 가볍게 지나가요.",
+    line: "2027년은 번갈아 챙기며 내 것을 만들어 가는 해",
+    body: "2027년은 번갈아 챙기며 내 것을 만들어 가는 해예요. 한 가지에만 매달리기에는 신경 쓸 곳이 여럿이라, 어제와 오늘의 순서가 달라지는 날이 많아요. 그 사이에 새로 들어오는 것도 있고 지켜야 할 것도 생겨요. 전부 똑같이 잘하려 하면 금세 지치지만, 그때그때 무게를 옮기면 오래 갈 수 있어요. 이렇게 손에 익은 것들이 한 해 끝에는 나만의 재료가 돼요.",
   },
   {
     cardId: "major-19",
@@ -81,6 +93,8 @@ function buildPrompt(
   reading: string,
 ): string {
   const year = targetYear(session);
+  const asked = hasOwnQuestion(session);
+  const names = momentNames(spread.id);
   const drawn = new Set(Object.values(placements));
   const samples = SAMPLES.filter((s) => !drawn.has(s.cardId)).slice(0, 5);
   const cards = spread.positions
@@ -110,13 +124,21 @@ function buildPrompt(
     `- 문장은 옮기지 말고 새로 씁니다. 다른 달 이야기나 할 일처럼 아래 규칙에 어긋나는 부분은 따르지 않습니다.`,
     `- 카드의 뜻과 어긋나는 부분이 있으면 카드의 뜻을 따릅니다.`,
     ``,
-    ...yearAnswerRules(spread, placements),
-    ...SAMPLE_WORDS_RULES,
-    `- 채팅의 "질문에 대한 답"과 달, 방향, 방법이 똑같아야 합니다. 달 문단에서 권하는 것도 이 답과 어긋나지 않게 합니다.`,
+    ...(asked
+      ? [
+          ...yearAnswerRules(spread, placements),
+          ...SAMPLE_WORDS_RULES,
+          `- 채팅의 "질문에 대한 답"과 달, 방향, 방법이 똑같아야 합니다. 달 문단에서 권하는 것도 이 답과 어긋나지 않게 합니다.`,
+        ]
+      : yearStoryRules()),
     ``,
     `쓰는 순서:`,
-    `1. 총운 카드로 ${year}년을 말하는 한 문장을 정합니다.`,
-    `2. 그 문장 아래에서 열두 달을 함께 놓고 봅니다. 같은 카드 뜻이라도 이 해 안에서 어떤 달인지가 드러나게 합니다.`,
+    `1. 글을 쓰기 전에 13장을 함께 읽고, 이 사람의 ${year}년을 한 문장으로 정합니다. ${
+      asked ? "그 문장이 내담자가 물은 것의 답이 되어야 합니다." : "총운 카드에서 시작해 열두 달이 어디로 가는지를 담습니다."
+    }`,
+    `2. "읽기"에 그 문장과, 열두 달이 그 문장 안에서 맡는 역할을 달마다 몇 마디로 적습니다. 앞에서 정해진 것이`,
+    `   뒤에서 이유 없이 뒤집히지 않는지 보고, 마음이 다시 흔들리는 달이 있으면 무엇이 달라져서인지 정합니다.`,
+    `   채팅 해석에 앞뒤가 어긋나는 달이 있으면 이 한 문장에 맞게 바로잡습니다.`,
     `3. 달마다 그 뜻이 하루하루의 생활에서 어떤 장면으로 나타날지 하나씩 떠올립니다. 연락, 약속, 부탁, 지출,`,
     `   모임, 미뤄 둔 일, 혼자 있는 저녁처럼 누구에게나 있을 법한 장면이고, 열두 달이 서로 달라야 합니다.`,
     `4. 본문에는 어떤 때인지, 무엇이 찾아오거나 느껴지는지, 어떻게 지나면 어울리는지를 담습니다. 담는 차례와`,
@@ -146,7 +168,9 @@ function buildPrompt(
     `- 사연에 없는 직업, 가족, 연인, 형편, 진로를 짐작하지 않습니다. 있었는지 모르는 일을 사실처럼 쓰지 않습니다.`,
     `- 총운에서 특정한 달을 말하지 않고, 한 달의 글에서 다른 달을 말하지 않습니다. 앞 달에 무언가를 했다고`,
     `  전제하지 않습니다.`,
-    `- 총운의 문장을 달마다 되풀이해 붙이지 않습니다. 총운과의 연결은 뜻으로만 드러냅니다.`,
+    `- 총운은 새해문장으로 시작합니다. 열두 달은 그 문장에서 벗어나지 않되 뜻으로만 잇고, 그 문장에 쓴 낱말은`,
+    `  열두 달을 통틀어 세 달까지만 씁니다. "~쪽이 어울려요" 같은 말끝도 열두 달을 통틀어 두 번까지만 씁니다.`,
+    `- 내담자가 말하지 않은 사건, 상처, 계획, 사람은 지어내지 않습니다.`,
     ``,
     ...(samples.length
       ? [
@@ -156,28 +180,45 @@ function buildPrompt(
         ]
       : []),
     `아래 형식으로만 답해 주세요. 구분자 줄은 그대로 쓰고 앞뒤에 다른 글자를 붙이지 마세요.`,
+    `===읽기===`,
+    `(새해문장과 달마다의 역할. 앱만 보는 메모이니 짧게)`,
     `===새해문장===`,
-    `("${year}년은 ~한 해" 꼴의 한 문장. 25자 안팎, 마침표 없이)`,
+    `("${year}년은 ~한 해" 꼴의 한 문장. ${asked ? "내담자의 질문에 대한 답. " : ""}25자 안팎, 마침표 없이)`,
     `===총운===`,
-    `(5~6문장, 한 문단. 새해문장을 그대로 다시 쓰지 말고 바로 이야기로 시작)`,
-    `===질문한마디===`,
-    `(질문에 대한 답을 한 문장으로. 누가 언제인지가 보이게, 25자 안팎, 마침표 없이. 예: "먼저 말하기 좋은 때는 5월")`,
-    `===질문답===`,
-    `(5~7문장, 한 문단, ${MAX_LENGTH.answer}자 이내. 달 이름을 분명히 씁니다. 여기서만 여러 달을 함께 말하고, 실제로 할 수 있는`,
-    ` 말이나 행동을 하나 넣어도 됩니다)`,
-    `===질문달===`,
-    `(답에서 권한 가장 좋은 달과 그다음 달. "5월, 9월"처럼 최대 두 개)`,
+    `(5~6문장, 한 문단. 첫 문장은 새해문장 그대로에 "예요."를 붙인 것)`,
+    ...(asked
+      ? [
+          `===질문한마디===`,
+          `(질문에 대한 답을 한 문장으로. 누가 언제인지가 보이게, 25자 안팎, 마침표 없이. 예: "먼저 말하기 좋은 때는 5월")`,
+          `===질문답===`,
+          `(5~7문장, 한 문단, ${MAX_LENGTH.answer}자 이내. 달 이름을 분명히 씁니다. 여기서만 여러 달을 함께 말하고, 실제로 할 수 있는`,
+          ` 말이나 행동을 하나 넣어도 됩니다)`,
+          `===질문달===`,
+          `(답에서 권한 가장 좋은 달과 그다음 달. "5월, 9월"처럼 최대 두 개)`,
+        ]
+      : []),
     `===1월한마디===`,
     `("~하는 달" 꼴의 한마디. 10~18자, 마침표 없이. 뜻을 줄인 말이 아니라 그달의 장면이 떠오르는 말로)`,
     `===1월===`,
     `(4~5문장, 한 문단. "1월"이 한 번은 나오게)`,
     `(2월부터 12월까지 같은 형식으로 이어서)`,
+    ...names.flatMap((name, i) => [
+      `===시기${i + 1}달===`,
+      `(${name}. 해당하는 달 한두 개를 "3월, 7월"처럼. 세 시기에 같은 달을 겹쳐 넣지 않기)`,
+      `===시기${i + 1}이유===`,
+      `(그 달들이 왜 ${name}인지 한 문장, ${MAX_LENGTH.reason}자 이내. 그 달 본문과 같은 이야기로)`,
+    ]),
+    `===핵심조언===`,
+    `(새해문장을 바탕으로 한 조언 한 문장, ${MAX_LENGTH.advice}자 이내)`,
     `===맺는말===`,
     `(이 해를 다 읽은 사람에게 건네는 마지막 말 1~2문장, ${MAX_LENGTH.closing}자 이내. 달을 하나씩 늘어놓거나 총운을 되풀이하지 않기. 바라는 일이 이루어진다고 약속하지 않기)`,
   ].join("\n");
 }
 
-function parseReport(raw: string, year: number, draw: string): YearReport {
+const monthsIn = (text = "") =>
+  [...new Set([...text.matchAll(/(\d{1,2})월/g)].map((m) => Number(m[1])))].filter((m) => m >= 1 && m <= 12).slice(0, 2);
+
+function parseReport(raw: string, year: number, draw: string, asked: boolean): YearReport {
   const s: Partial<Record<string, string>> = parseSections(raw, LABELS) ?? {};
   const oneLine = (text = "") => text.split("\n")[0].replace(/[.\s]+$/, "").trim();
   return {
@@ -185,14 +226,17 @@ function parseReport(raw: string, year: number, draw: string): YearReport {
     draw,
     line: oneLine(s["새해문장"]),
     overall: s["총운"] ?? "",
-    answer: {
-      line: oneLine(s["질문한마디"]),
-      body: s["질문답"] ?? "",
-      months: [...new Set([...(s["질문달"] ?? "").matchAll(/(\d{1,2})월/g)].map((m) => Number(m[1])))]
-        .filter((m) => m >= 1 && m <= 12)
-        .slice(0, 2),
-    },
+    answer: asked
+      ? { line: oneLine(s["질문한마디"]), body: s["질문답"] ?? "", months: monthsIn(s["질문달"]) }
+      : undefined,
     months: MONTHS.map((m) => ({ line: oneLine(s[`${m}월한마디`]), body: s[`${m}월`] ?? "" })),
+    moments: {
+      groups: [1, 2, 3].map((n) => ({
+        months: monthsIn(s[`시기${n}달`]).sort((x, y) => x - y),
+        reason: s[`시기${n}이유`] ?? "",
+      })),
+      advice: s["핵심조언"] ?? "",
+    },
     closing: s["맺는말"] ?? "",
   };
 }
@@ -204,7 +248,8 @@ function checkText(text: string): string[] {
   if (!text.trim()) return ["글이 비어 있어요"];
   const banned = ["올해", "균형", "흐름", "카드"].filter((w) => text.includes(w));
   if (banned.length) found.push(`"${banned.join('", "')}"이라는 말이 있어요`);
-  if (text.includes("?")) found.push("질문이 있어요");
+  // A line the reader could send to someone, shown in quotation marks, may be a question.
+  if (text.replace(/["“][^"”]*["”]/g, "").includes("?")) found.push("질문이 있어요");
   if (text.includes("내담자")) found.push('"내담자"라는 말이 있어요');
   if (/(이든|에서든|든지)[ ,].{0,15}든/.test(text)) found.push("양쪽을 다 말해서 답이 흐려요");
   if (count(text, /수 있어요|수 있습니다|보여요|것 같아요/g) > 1) found.push('"수 있어요", "보여요"가 여러 번 나와요');
@@ -213,7 +258,7 @@ function checkText(text: string): string[] {
 }
 
 /** Characters that still fit on the page with room to spare (see year-report.css). */
-const MAX_LENGTH = { overall: 250, month: 210, closing: 120, answer: 250 };
+const MAX_LENGTH = { overall: 250, month: 210, closing: 120, answer: 250, reason: 65, advice: 70 };
 
 function checkLength(text: string, min: number, max: number, characters: number): string[] {
   if (!text.trim()) return [];
@@ -224,24 +269,60 @@ function checkLength(text: string, min: number, max: number, characters: number)
   ];
 }
 
-/** Sentence endings that make the months read like one filled-in form, and how many months may share each. */
+/** Sentence endings that make the months read like one filled-in form, and how often each may appear. */
 const SHARED_ENDINGS: [RegExp, string, number][] = [
-  [/태도가 어울려요/, "태도가 어울려요", 2],
-  [/기 쉬워요/, "~기 쉬워요", 2],
-  [/편이 (더 )?좋아요/, "편이 좋아요", 3],
-  [/[이가] 돼요\./, "~이 돼요", 2],
-  [/^[^.]*\d{1,2}월이에요\./, "~하는 N월이에요", 4],
-  [/^\d{1,2}월은 [^.]*(때예요|달이에요)\./, "N월은 ~때예요", 4],
+  [/태도가 어울려요/g, "태도가 어울려요", 2],
+  [/기 쉬워요/g, "~기 쉬워요", 2],
+  [/쪽이 [^ .]+요\./g, "~쪽이 어울려요", 2],
+  [/편이 (?:더 )?[^ .]+요\./g, "~편이 좋아요", 2],
+  [/[이가] 돼요\./g, "~이 돼요", 2],
+  [/^[^.]*\d{1,2}월이에요\./g, "~하는 N월이에요", 4],
+  [/^\d{1,2}월은 [^.]*(?:때예요|달이에요)\./g, "N월은 ~때예요", 4],
 ];
 
-/** Per month, the endings that earlier months have already used up. */
-function repeatedEndings(bodies: string[]): string[][] {
-  const used = SHARED_ENDINGS.map(() => 0);
-  return bodies.map((body) =>
-    SHARED_ENDINGS.flatMap(([re, name, limit], i) =>
-      re.test(body) && ++used[i] > limit ? [`"${name}"가 여러 달에 되풀이돼요`] : [],
+/** Words of the year sentence too plain to count as repetition. */
+const PLAIN_WORDS = /^(20\d{2}년?|해|것|내|나|가|하|있|되|않|가장|함께|때)$/;
+const PARTICLE = /(을|를|이|가|은|는|에|의|로|도|과|와)$/;
+/** In how many of the twelve months a word of the year sentence may return. */
+const WORD_MONTHS = 3;
+
+/** Vowels a verb stem trades when it is conjugated: 챙기다 and 챙겨, 보다 and 봐, 나누다 and 나눠. */
+const VOWEL_PAIRS: Record<number, number> = { 20: 6, 6: 20, 8: 9, 9: 8, 13: 14, 14: 13 };
+
+/** Matches a word of the year sentence in its other forms; a one-syllable noun only with a particle. */
+function wordPattern(stem: string): RegExp {
+  if (stem.length === 1) return new RegExp(`${stem}(을|이|은|도|에|로|과)`);
+  const code = stem.charCodeAt(1) - 0xac00;
+  if (code < 0 || code > 11171) return new RegExp(stem);
+  const initial = Math.floor(code / 588);
+  const vowel = Math.floor((code % 588) / 28);
+  const syllables = [vowel, VOWEL_PAIRS[vowel]].filter((v) => v !== undefined).map((v) => {
+    const start = 0xac00 + initial * 588 + v * 28;
+    return `${String.fromCharCode(start)}-${String.fromCharCode(start + 27)}`;
+  });
+  return new RegExp(`${stem[0]}[${syllables.join("")}]`);
+}
+
+/** Per month, the endings and year-sentence words that earlier months have already used up. */
+function repeatedWording(yearLine: string, months: YearReport["months"]): string[][] {
+  const words = yearLine
+    .split(/\s+/)
+    .map((w) => (w.length > 1 ? w.replace(PARTICLE, "") : w))
+    .filter((w) => !PLAIN_WORDS.test(w));
+  const endings = SHARED_ENDINGS.map(() => 0);
+  const wordMonths = words.map(() => 0);
+  return months.map(({ line, body }) => [
+    ...SHARED_ENDINGS.flatMap(([re, name, limit], i) => {
+      const here = count(body, re);
+      endings[i] += here;
+      return here && endings[i] > limit ? [`"${name}"가 여러 달에 되풀이돼요`] : [];
+    }),
+    ...words.flatMap((word, i) =>
+      wordPattern(word).test(`${line} ${body}`) && ++wordMonths[i] > WORD_MONTHS
+        ? [`새해의 한 문장에 쓴 "${word}"가 여러 달에 되풀이돼요`]
+        : [],
     ),
-  );
+  ]);
 }
 
 function checkLine(line: string, max: number): string[] {
@@ -256,7 +337,8 @@ export interface ReportIssue {
 
 /** Checks the counselor's writing rules that can be decided without judgment. */
 export function checkReport(report: YearReport): ReportIssue[] {
-  const repeats = repeatedEndings(report.months.map((m) => m.body));
+  const repeats = repeatedWording(report.line, report.months);
+  const { moments } = report;
   const issues: ReportIssue[] = [
     {
       label: "새해문장",
@@ -267,7 +349,8 @@ export function checkReport(report: YearReport): ReportIssue[] {
       problems: [
         ...checkText(report.overall),
         ...checkLength(report.overall, 5, 6, MAX_LENGTH.overall),
-        ...(report.line && report.overall.includes(report.line) ? ["새해의 한 문장을 그대로 되풀이해요"] : []),
+        // Reports saved before the months to remember existed were written to a different rule.
+        ...(moments && !report.overall.startsWith(report.line) ? ["새해의 한 문장으로 시작하지 않아요"] : []),
         ...(/(^|[^0-9])\d{1,2}월/.test(report.overall) ? ["특정한 달을 말하고 있어요"] : []),
       ],
     },
@@ -300,43 +383,76 @@ export function checkReport(report: YearReport): ReportIssue[] {
         },
       ];
     }),
+    ...(moments
+      ? [
+          ...moments.groups.flatMap(({ months, reason }, i) => [
+            {
+              label: `시기${i + 1}달`,
+              problems: [
+                ...(months.length ? [] : ["달이 없어요"]),
+                ...(months.some((m) => moments.groups.some((g, j) => j < i && g.months.includes(m))) ? ["앞 시기와 달이 겹쳐요"] : []),
+              ],
+            },
+            {
+              label: `시기${i + 1}이유`,
+              problems: [...checkText(reason), ...checkLength(reason, 1, 1, MAX_LENGTH.reason)],
+            },
+          ]),
+          { label: "핵심조언", problems: [...checkText(moments.advice), ...checkLength(moments.advice, 1, 1, MAX_LENGTH.advice)] },
+        ]
+      : []),
     { label: "맺는말", problems: [...checkText(report.closing), ...checkLength(report.closing, 1, 2, MAX_LENGTH.closing)] },
   ];
   return issues.filter((issue) => issue.problems.length > 0);
 }
 
-/** Takes each rewritten section only where the whole report then breaks fewer rules in that place. */
-function mergeBetter(current: YearReport, rewritten: YearReport, labels: string[]): YearReport {
+/** The report with one section taken from another version of it. */
+function withSection(report: YearReport, label: string, from: YearReport): YearReport {
+  const month = Number(label.match(/^(\d+)월/)?.[1] ?? 0);
+  if (month) {
+    const field = label.endsWith("한마디") ? "line" : "body";
+    return { ...report, months: report.months.map((m, i) => (i === month - 1 ? { ...m, [field]: from.months[i][field] } : m)) };
+  }
+  const group = Number(label.match(/^시기(\d)/)?.[1] ?? 0);
+  if (group && report.moments && from.moments) {
+    const field = label.endsWith("달") ? "months" : "reason";
+    const source = from.moments.groups;
+    const groups = report.moments.groups.map((g, i) => (i === group - 1 ? { ...g, [field]: source[i][field] } : g));
+    return { ...report, moments: { ...report.moments, groups } };
+  }
+  switch (label) {
+    case "새해문장":
+      return { ...report, line: from.line };
+    case "총운":
+      return { ...report, overall: from.overall };
+    case "맺는말":
+      return { ...report, closing: from.closing };
+    case "핵심조언":
+      return { ...report, moments: report.moments && { ...report.moments, advice: from.moments?.advice ?? "" } };
+    case "질문한마디":
+      return { ...report, answer: report.answer && { ...report.answer, line: from.answer?.line ?? "" } };
+    case "질문답":
+      return { ...report, answer: report.answer && { ...report.answer, body: from.answer?.body ?? "" } };
+    default:
+      return report;
+  }
+}
+
+/**
+ * Takes the rewritten sections. One that broke a rule must now break fewer; one rewritten because the
+ * story did not hold together only must not break more.
+ */
+function mergeRewrite(current: YearReport, rewritten: YearReport, labels: string[]): YearReport {
   const problemsIn = (r: YearReport, label: string) => checkReport(r).find((x) => x.label === label)?.problems.length ?? 0;
   return labels.reduce((report, label) => {
-    const month = Number(label.match(/^(\d+)월/)?.[1] ?? 0);
-    const field = label.endsWith("한마디") ? "line" : "body";
-    const next: YearReport =
-      label === "새해문장"
-        ? { ...report, line: rewritten.line }
-        : label === "총운"
-          ? { ...report, overall: rewritten.overall }
-          : label === "질문한마디" || label === "질문답"
-            ? {
-                ...report,
-                answer: report.answer && {
-                  ...report.answer,
-                  [label === "질문답" ? "body" : "line"]: rewritten.answer?.[label === "질문답" ? "body" : "line"] ?? "",
-                },
-              }
-          : label === "맺는말"
-            ? { ...report, closing: rewritten.closing }
-            : {
-                ...report,
-                months: report.months.map((m, i) =>
-                  i === month - 1 ? { ...m, [field]: rewritten.months[i][field] } : m,
-                ),
-              };
-    return problemsIn(next, label) < problemsIn(report, label) ? next : report;
+    const next = withSection(report, label, rewritten);
+    const before = problemsIn(report, label);
+    const after = problemsIn(next, label);
+    return after < before || (before === 0 && after === 0) ? next : report;
   }, current);
 }
 
-/** Writes the report text for one draw, then has Claude redo only the parts that break a rule. */
+/** Writes the report text for one draw, then has Claude read it once more and redo only what does not hold. */
 export async function requestYearReport(
   session: SessionInfo,
   spread: SpreadTemplate,
@@ -356,29 +472,40 @@ export async function requestYearReport(
     ...options,
     onText: (soFar) => {
       const month = [...soFar.matchAll(/===\s*(\d+)월\s*===/g)].pop()?.[1];
+      if (soFar.includes("===시기1")) return onProgress("기억해야 할 순간을 고르고 있어요…");
       onProgress(month ? `${month}월 글을 쓰고 있어요…` : "총운을 쓰고 있어요…");
     },
   });
-  const report = parseReport(raw, year, draw);
+  const asked = hasOwnQuestion(session);
+  const report = parseReport(raw, year, draw, asked);
   if (!report.overall || report.months.every((m) => !m.body)) {
     throw new Error("리포트 글을 제대로 받지 못했어요. 다시 만들어 주세요.");
   }
 
   const issues = checkReport(report);
-  if (issues.length === 0) return report;
-
-  onProgress("어색한 부분을 다시 쓰고 있어요…");
+  onProgress("앞뒤가 맞는지 다시 읽고 있어요…");
   messages.push({ role: "assistant", content: raw });
   messages.push({
     role: "user",
     content: [
-      `아래 부분이 규칙에 맞지 않습니다. 이 부분만 처음의 모든 규칙에 맞게 다시 쓰고, 같은 구분자 형식으로 답해 주세요.`,
-      ...issues.map((x) => `- ===${x.label}===: ${x.problems.join(", ")}`),
+      `쓴 글을 처음부터 다시 읽고, 아래에 해당하는 부분만 처음의 모든 규칙에 맞게 고쳐 쓰세요.`,
+      `- 총운의 한 문장${asked ? "(질문에 대한 답)" : ""}에서 벗어난 달`,
+      `- 앞뒤 달이 어긋나는 곳. 앞에서 정해진 것을 뒤에서 이유 없이 다시 고민하거나, 같은 상황을 되풀이한 달`,
+      `- 내담자가 말하지 않은 사건, 상처, 계획을 있었던 일처럼 쓴 곳`,
+      `- 시기의 이유나 핵심조언이 그 달 본문, 총운과 다른 말을 하는 곳`,
+      ...(issues.length ? [`- 앱이 찾은 곳:`, ...issues.map((x) => `  · ===${x.label}===: ${x.problems.join(", ")}`)] : []),
+      `고칠 부분을 같은 구분자 형식으로만 답하고, 고치지 않는 부분은 쓰지 마세요. 고칠 곳이 없으면 "없음"이라고만 쓰세요.`,
     ].join("\n"),
   });
-  // The first text is already usable, so a failed rewrite only leaves its flags showing.
+  // The first text is already usable, so a failed second reading only leaves its flags showing.
   const second = await runToCompletion(apiKey, messages, { ...options, onText: () => {} }).catch(() => "");
-  const final = second ? mergeBetter(report, parseReport(second, year, draw), issues.map((x) => x.label)) : report;
-  // Without an answer the page is left out rather than printed empty.
-  return final.answer?.body ? final : { ...final, answer: undefined };
+  const sections = parseSections(second, LABELS) ?? {};
+  const rewritten = LABELS.filter((label) => sections[label as keyof typeof sections]);
+  const final = mergeRewrite(report, parseReport(second, year, draw, asked), rewritten);
+  // A page without its text is left out rather than printed empty.
+  return {
+    ...final,
+    answer: final.answer?.body ? final.answer : undefined,
+    moments: final.moments?.advice && final.moments.groups.every((g) => g.months.length && g.reason) ? final.moments : undefined,
+  };
 }

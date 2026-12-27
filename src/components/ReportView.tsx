@@ -187,7 +187,7 @@ export function ReportView({
             <ul>
               {issues.map((issue) => (
                 <li key={`${issue.label} ${issue.problems[0]}`}>
-                  {issue.label.replace("한마디", " 한마디").replace("새해문장", "새해의 한 문장")}: {issue.problems.join(", ")}
+                  {issue.label.replace("한마디", " 한마디").replace("새해문장", "새해의 한 문장").replace(/시기(\d)(달|이유)/, "기억해야 할 순간 $1번째 $2").replace("핵심조언", "핵심 조언")}: {issue.problems.join(", ")}
                 </li>
               ))}
             </ul>

@@ -338,6 +338,21 @@
   margin-top: 4mm;
 }
 
+/* months to remember: the same paper as the twelve lines, with longer entries */
+.yr-page--summary .yr-moments li {
+  display: block;
+  padding: 3mm 0;
+  line-height: 1.7;
+}
+
+.yr-page--summary .yr-moments__title {
+  font-weight: 700;
+}
+
+.yr-page--summary .yr-moments__advice {
+  margin-top: 5mm;
+}
+
 .yr-page--ending .yr-moon {
   width: 18mm;
   margin-bottom: 12mm;

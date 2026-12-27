@@ -42,11 +42,8 @@ export function monthsByMove(spread: SpreadTemplate, placements: Record<string, 
   ];
 }
 
-/**
- * What a year reading must settle: the client's own question, with the months that answer it. Shared by
- * the chat reading and the report.
- */
-export function yearAnswerRules(spread: SpreadTemplate, placements: Record<string, string>): string[] {
+/** Reading the thirteen cards as one connected year. */
+export function yearStoryRules(): string[] {
   return [
     `[한 해의 이야기] 열두 장을 따로 읽지 말고, 먼저 총운 아래 하나의 이야기로 이어 읽으세요.`,
     `- 이어진 두세 달을 묶어 무엇이 자라고, 흐려지고, 식고, 드러나는지 봅니다. 앞 달의 기운은 다음 달로`,
@@ -55,6 +52,16 @@ export function yearAnswerRules(spread: SpreadTemplate, placements: Record<strin
     `- 이야기가 갈리는 때(정해지는 때)를 하나 찾고, 그 앞과 뒤를 다르게 읽습니다. 뒤의 달을 앞의 달과 같은`,
     `  상황으로 되풀이하지 않습니다.`,
     `- 내담자가 무언가를 했다고 전제하지는 않습니다. "그때까지 정해지지 않았다면"처럼 조건으로 이으세요.`,
+  ];
+}
+
+/**
+ * What a year reading must settle: the client's own question, with the months that answer it. Shared by
+ * the chat reading and the report.
+ */
+export function yearAnswerRules(spread: SpreadTemplate, placements: Record<string, string>): string[] {
+  return [
+    ...yearStoryRules(),
     ``,
     `[질문에 대한 답] 내담자가 가장 알고 싶은 것에 분명히 답하는 것이 이 상담의 목적입니다.`,
     `앱이 카드의 방향으로 나눈 달입니다:`,
