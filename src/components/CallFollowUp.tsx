@@ -9,6 +9,7 @@ import { ReviewNotice } from "./ReviewNotice";
 interface CallFollowUpProps {
   reactions: CallReaction[];
   readings: CallFollowReading[];
+  onRemoveRecord: (turn: CallReaction) => void;
 }
 
 function cardNames(ids: string[]): string {
@@ -36,12 +37,36 @@ function MyQuestions({ turn }: { turn: CallReaction }) {
   ));
 }
 
+/** Turns kept without a reply. */
+function Records({ turns, onRemove }: { turns: CallReaction[]; onRemove: (turn: CallReaction) => void }) {
+  if (turns.length === 0) return null;
+  return (
+    <ul className="call-history" aria-label="답장 없이 기록한 대화">
+      {turns.map((r, i) => (
+        <li key={i} className="call-history__item">
+          <MyQuestions turn={r} />
+          <p className="call-history__input">{inputSummary(r)}</p>
+          <p className="call-history__record">
+            📝 기록만 했어요
+            <button type="button" className="btn btn--ghost no-print" onClick={() => onRemove(r)}>
+              지우기
+            </button>
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The conversation in chat order: folded history, then the newest suggested reply. */
-export function CallFollowUp({ reactions, readings }: CallFollowUpProps) {
+export function CallFollowUp({ reactions, readings, onRemoveRecord }: CallFollowUpProps) {
   const [showOlder, setShowOlder] = useState(false);
-  const latest = reactions[reactions.length - 1];
-  if (!latest) return null;
-  const older = reactions.slice(0, -1);
+  // Records made after the newest reply follow it, so that reply stays in view.
+  const latestIndex = reactions.findLastIndex((r) => !r.recordOnly);
+  const latest: CallReaction | undefined = reactions[latestIndex];
+  const older = reactions.slice(0, Math.max(0, latestIndex));
+  const records = <Records turns={reactions.slice(latestIndex + 1)} onRemove={onRemoveRecord} />;
+  if (!latest) return reactions.length > 0 ? <div className="call-followup">{records}</div> : null;
   const readingOf = (r: CallReaction) => (r.readingId ? readings.find((x) => x.id === r.readingId) : undefined);
   const latestReading = readingOf(latest);
   // Older saves kept the extra-card result on the turn itself.
@@ -68,7 +93,7 @@ export function CallFollowUp({ reactions, readings }: CallFollowUpProps) {
                 <li key={i} className="call-history__item">
                   <MyQuestions turn={r} />
                   <p className="call-history__input">{inputSummary(r, readingOf(r))}</p>
-                  <p className="call-history__say">{r.answer}</p>
+                  {r.answer && <p className="call-history__say">{r.answer}</p>}
                   {r.nextQuestion && <p className="call-history__ask">❓ {r.nextQuestion}</p>}
                 </li>
               ))}
@@ -137,6 +162,7 @@ export function CallFollowUp({ reactions, readings }: CallFollowUpProps) {
       {latest.proposalSuppressed && (
         <p className="call-followup__suppressed">ℹ️ 추가 카드 제안은 생략했어요 · {latest.proposalSuppressed}</p>
       )}
+      {records}
     </div>
   );
 }

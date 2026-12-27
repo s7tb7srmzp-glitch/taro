@@ -827,6 +827,7 @@ function describeTurn(r: CallReaction, session: CallSession): string {
 }
 
 function serializeCallReaction(r: CallReaction, session: CallSession): string {
+  if (r.recordOnly) return `(답장 없이 기록만 했습니다.)`;
   const parts: string[] = [];
   const reading = followReadingOf(session, r);
   if (reading) {
@@ -895,7 +896,7 @@ function buildCallConversationSoFar(
         ...older.map((r) => {
           const said = r.kind === "extra-card" ? describeTurn(r, session) : (r.remark || r.tags?.join(", ") || r.question);
           const mine = r.myQuestions?.length ? `상담사 질문: ${clip(r.myQuestions.join(" / "), 100)} → ` : "";
-          return `- ${mine}${r.kind === "extra-card" ? "추가 리딩" : "내담자 측"}: ${clip(said, 120)} → 상담사가 한 말: ${clip(r.answer, 70)}${
+          return `- ${mine}${r.kind === "extra-card" ? "추가 리딩" : "내담자 측"}: ${clip(said, 120)}${r.recordOnly ? "" : ` → 상담사가 한 말: ${clip(r.answer, 70)}`}${
             r.nextQuestion ? ` (물어본 질문: ${r.nextQuestion})` : ""
           }${r.revision ? ` [해석 수정: ${clip(r.revision, 50)}]` : ""}`;
         }),

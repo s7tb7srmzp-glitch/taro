@@ -209,6 +209,8 @@ export interface CallReaction extends FollowUp {
   rationale?: string;
   /** Present when the reply corrects an earlier interpretation in light of new facts. */
   revision?: string;
+  /** Kept for the record only: no reply was written, so `answer` is empty. */
+  recordOnly?: boolean;
   kind?: "reaction" | "extra-card";
   /** Quick reaction buttons the counselor tapped (e.g. "해석 불일치"). */
   tags?: string[];

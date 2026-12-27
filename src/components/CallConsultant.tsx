@@ -455,7 +455,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     if (ctx.flow && ctx.flow.status !== "proposed") return { flow: ctx.flow, suppressed: "이미 진행 중인 후속 리딩이 있어요." };
     const repeated = findRepeatedQuestion(suggestion.question, ctx.log.map((e) => e.question));
     if (repeated) return { flow: ctx.flow, suppressed: `이미 다룬 질문이에요 ("${repeated}").` };
-    const last = reactions[reactions.length - 1];
+    const last = reactions.findLast((r) => !r.recordOnly);
     if ((last?.extraReading || last?.readingId) && !suggestion.question.trim()) {
       return { flow: ctx.flow, suppressed: "방금 후속 리딩을 해석했어요." };
     }
@@ -529,6 +529,15 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     const note = await requestCounselorAnswer(buildSession(), question, onText);
     if (currentCallRef.current !== callId) return;
     setCounselorNotes((prev) => [...prev, note]);
+    setSaved(false);
+  }
+
+  /** Keeps what was said, in order, without an AI request. A pending card proposal stays open. */
+  function handleRecordOnly({ tags, remark }: CallTurnInput) {
+    const question = [...tags.map((t) => `[${t}]`), remark].filter(Boolean).join(" ");
+    const mine = myQuestions.length ? { myQuestions } : {};
+    setReactions((prev) => [...prev, { question, tags, remark, kind: "reaction", answer: "", recordOnly: true, ...mine }]);
+    setMyQuestions([]);
     setSaved(false);
   }
 
@@ -1007,7 +1016,14 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
             {reactions.length > 0 && (
               <>
                 <h2 className="call-zone__title">상담 대화</h2>
-                <CallFollowUp reactions={reactions} readings={followReadings} />
+                <CallFollowUp
+                  reactions={reactions}
+                  readings={followReadings}
+                  onRemoveRecord={(turn) => {
+                    setReactions((prev) => prev.filter((r) => r !== turn));
+                    setSaved(false);
+                  }}
+                />
               </>
             )}
             <div ref={extraFlowElRef}>
@@ -1034,7 +1050,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
 
           {/* The input sits under the newest reply, like a chat, so the counselor never scrolls back up. */}
           <section className="call-zone" aria-label="상담 진행">
-            {reactions.length === 0 && <CallGuide script={script} onCloseCall={handleCloseCall} />}
+            {reactions.every((r) => r.recordOnly) && <CallGuide script={script} onCloseCall={handleCloseCall} />}
             <MyQuestion
               waiting={myQuestions}
               disabled={loading}
@@ -1049,6 +1065,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
             />
             <CallComposer
               onGenerate={handleAskReaction}
+              onRecord={handleRecordOnly}
               disabled={loading || closingLoading || extraFlow?.status === "interpreting"}
               proposalPending={extraFlow?.status === "proposed"}
               onAcceptProposal={() => handleAcceptProposal("remark")}

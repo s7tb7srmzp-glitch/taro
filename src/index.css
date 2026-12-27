@@ -2048,6 +2048,15 @@ button.color-grid__item {
   line-height: 1.5;
 }
 
+.call-history__record {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 0.82rem;
+  opacity: 0.8;
+}
+
 /* story test page (?test=stories) */
 .story-test {
   max-width: 640px;

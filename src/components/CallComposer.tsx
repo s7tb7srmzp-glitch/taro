@@ -5,6 +5,8 @@ import { StreamPreview } from "./StreamPreview";
 
 interface CallComposerProps {
   onGenerate: (input: CallTurnInput, onText: (textSoFar: string) => void) => Promise<void>;
+  /** Keeps the remark in the conversation without asking for a reply. */
+  onRecord: (input: CallTurnInput) => void;
   disabled?: boolean;
   /** An extra-card proposal is waiting for the client's answer. */
   proposalPending?: boolean;
@@ -13,7 +15,7 @@ interface CallComposerProps {
 }
 
 /** Middle of the call screen: optional quick-reaction buttons + a short note, sent only on demand. */
-export function CallComposer({ onGenerate, disabled, proposalPending, onAcceptProposal }: CallComposerProps) {
+export function CallComposer({ onGenerate, onRecord, disabled, proposalPending, onAcceptProposal }: CallComposerProps) {
   const [tags, setTags] = useState<string[]>([]);
   const [remark, setRemark] = useState("");
   const [pending, setPending] = useState(false);
@@ -47,6 +49,13 @@ export function CallComposer({ onGenerate, disabled, proposalPending, onAcceptPr
       if (answer === "unclear") return setAskIfAnswer(true);
     }
     return generate();
+  }
+
+  function record() {
+    if (!canSend) return;
+    onRecord({ tags, remark: remark.trim() });
+    setError(null);
+    clearInput();
   }
 
   async function generate() {
@@ -106,6 +115,9 @@ export function CallComposer({ onGenerate, disabled, proposalPending, onAcceptPr
       </p>
       <button type="button" className="btn btn--primary call-composer__send" onClick={send} disabled={!canSend}>
         {pending ? "답장 만드는 중…" : "답장 만들기"}
+      </button>
+      <button type="button" className="btn" onClick={record} disabled={!canSend}>
+        답장 없이 기록만 하기
       </button>
 
       {askIfAnswer && proposalPending && (
