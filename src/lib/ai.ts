@@ -136,14 +136,21 @@ async function callWithRetry(apiKey: string, messages: ChatMessage[], options: C
   }
 }
 
+/** "낫아요" is always a misspelling of "나아요". */
+function fixSpelling(text: string): string {
+  return text.replace(/낫(?=[아으])/g, "나");
+}
+
 /** Runs the conversation, automatically asking Claude to continue if a reply gets cut off by max_tokens. */
 export async function runToCompletion(apiKey: string, messages: ChatMessage[], options: CallOptions = {}): Promise<string> {
   const working = [...messages];
   let fullText = "";
+  // Study requests set neither option and stay exactly as Claude wrote them.
+  const tidy = (text: string) => (options.fast || options.retry ? fixSpelling(text) : text);
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const before = fullText;
-    const onText = options.onText && ((soFar: string) => options.onText!(before + soFar));
+    const onText = options.onText && ((soFar: string) => options.onText!(tidy(before + soFar)));
     const { text, truncated } = await callWithRetry(apiKey, working, { ...options, onText });
     fullText += text;
     if (!truncated) break;
@@ -151,7 +158,7 @@ export async function runToCompletion(apiKey: string, messages: ChatMessage[], o
     working.push({ role: "user", content: "이어서 계속 써주세요." });
   }
 
-  return fullText;
+  return tidy(fullText);
 }
 
 export function requireApiKey(): string {
@@ -286,7 +293,7 @@ function yearGuidance(overall: string, topic: string): string[] {
     `- 각 달 문단 첫 줄은 "N월 · 카드 이름", 다음 줄은 1~2문장(공백 포함 60~100자)으로 그 달이 어떤`,
     `  때인지와 어울리는 태도를 쓰세요. 달마다 할 일을 정해 주지 마세요.`,
     `- 각 달 문단에는 다른 달을 쓰지 마세요("1월에 세운 기준", "9월의 변화 이후" 금지). 그 달만 읽어도 이해되게`,
-    `  쓰고, 앞 달에 무언가를 했다고 전제하지 마세요. 달끼리 견주는 말은 "종합"에서만 합니다.`,
+    `  쓰고, "5월에 움직인 마음을 바탕으로"처럼 이어 붙이지 마세요. 자세히 쓰는 달도 같습니다. 앞 달에 무언가를 했다고 전제하지 마세요. 달끼리 견주는 말은 "종합"에서만 합니다.`,
     `- "종합"과 "조언"까지 어디에서도 "올해"라고 쓰지 말고 연도로 쓰세요. "조언"은 달 문단에서 한 말과 어긋나지`,
     `  않아야 합니다.`,
     `- 마지막에 좋은 달과 조심할 달을 짚는 "종합" 문단을 덧붙이세요.`,
