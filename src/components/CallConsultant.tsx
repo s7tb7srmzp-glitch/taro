@@ -8,6 +8,7 @@ import { CallReadingNav, CallFollowReadingView } from "./CallReadings";
 import { CallCardStrip } from "./CallCardStrip";
 import { CallInterpretation } from "./CallInterpretation";
 import { CallGuide } from "./CallGuide";
+import { ReportView } from "./ReportView";
 import { StreamPreview } from "./StreamPreview";
 import { CallComposer } from "./CallComposer";
 import { CallFollowUp } from "./CallFollowUp";
@@ -95,6 +96,8 @@ interface ExtraContext {
   flow: ExtraCardFlow | null;
 }
 
+const REPORT_MIN_CARDS = 8;
+
 type CallStep = "setup" | "live";
 
 interface CallConsultantProps {
@@ -141,6 +144,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   const [error, setError] = useState<string | null>(null);
   /** The reply being written for the initial or a follow-up reading. */
   const [preview, setPreview] = useState("");
+  const [showReport, setShowReport] = useState(false);
   const [saved, setSaved] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [apiKeyPresent, setApiKeyPresent] = useState(() => hasApiKey());
@@ -155,6 +159,8 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     [placements, extraCards],
   );
   const canStart = session.question.trim().length > 0 && !!spreadId;
+  /** The PDF report is offered for spreads with enough cards to be worth keeping. */
+  const canReport = !!spread && Object.keys(placements).length >= REPORT_MIN_CARDS;
   const viewedReading = viewReadingId ? followReadings.find((r) => r.id === viewReadingId) : undefined;
 
   const allSlotsFilled = useMemo(() => {
@@ -870,6 +876,11 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
 
               <section className="call-zone" aria-label="카드 해석">
                 <CallInterpretation script={script} reactions={reactions} facts={facts} onRemoveFact={handleRemoveFact} />
+                {canReport && (
+                  <button type="button" className="btn no-print" onClick={() => setShowReport(true)}>
+                    📄 내담자에게 보낼 PDF 만들기
+                  </button>
+                )}
               </section>
             </>
           )}
@@ -963,6 +974,17 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       )}
 
       {showSettings && <SettingsPanel onClose={handleCloseSettings} />}
+
+      {showReport && spread && script && (
+        <ReportView
+          session={session}
+          spread={spread}
+          placements={placements}
+          script={script}
+          closing={closing}
+          onClose={() => setShowReport(false)}
+        />
+      )}
 
       {activePosition && (
         <CardPickerPanel

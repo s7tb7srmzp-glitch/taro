@@ -1,0 +1,282 @@
+/* client-facing PDF report: a light, phone-shaped page */
+.report-root {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow-y: auto;
+  background: #2a2233;
+}
+
+.report-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  background: #1b1420;
+}
+
+.report-toolbar p {
+  width: 100%;
+  max-width: 420px;
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0.8;
+}
+
+.report {
+  max-width: 105mm;
+  margin: 16px auto;
+  padding: 8mm 7mm;
+  background: #fff;
+  color: #2b2233;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  font-size: 11.5pt;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.report p,
+.report h1,
+.report h2,
+.report h3 {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.report ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.report-cover {
+  height: 168mm;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5mm;
+  padding: 10mm 8mm;
+  text-align: center;
+  border-radius: 6mm;
+  border: 1.5mm double #d9b36c;
+  background: linear-gradient(160deg, #3b2358 0%, #1f1433 60%, #120c1f 100%);
+  color: #f8efdc;
+}
+
+.report-cover h1 {
+  font-family: "Nanum Myeongjo", "Batang", serif;
+  font-size: 20pt;
+  line-height: 1.45;
+}
+
+.report-cover__stars {
+  color: #d9b36c;
+  letter-spacing: 3mm;
+}
+
+.report-cover__kicker {
+  font-size: 9pt;
+  letter-spacing: 1.6mm;
+  color: #d9b36c;
+}
+
+.report-cover__name {
+  font-size: 13pt;
+}
+
+.report-cover__date {
+  font-size: 9pt;
+  opacity: 0.7;
+}
+
+.report-section {
+  padding-top: 6mm;
+}
+
+.report-section h2 {
+  margin: 0 0 3mm;
+  font-family: "Nanum Myeongjo", "Batang", serif;
+  font-size: 13.5pt;
+  color: #5b3a86;
+  break-after: avoid;
+}
+
+.report-quote {
+  margin-bottom: 6mm !important;
+  padding: 5mm;
+  border-radius: 4mm;
+  background: #f6f0fb;
+  border-left: 1.4mm solid #7a4fb0;
+  font-weight: 600;
+}
+
+.report-elements {
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+  font-size: 10.5pt;
+  break-inside: avoid;
+}
+
+.report-elements li {
+  display: grid;
+  grid-template-columns: 22mm 1fr 6mm;
+  align-items: center;
+  gap: 2mm;
+}
+
+.report-elements__bar {
+  height: 3mm;
+  border-radius: 3mm;
+  background: #eee8f3;
+  overflow: hidden;
+}
+
+.report-elements__bar span {
+  display: block;
+  height: 100%;
+  background: #b9a3d6;
+}
+
+.report-elements__top {
+  font-weight: 700;
+}
+
+.report-elements__top .report-elements__bar span {
+  background: #d29a3a;
+}
+
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3mm 1.5mm;
+}
+
+.report-grid li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  line-height: 1.3;
+  break-inside: avoid;
+}
+
+.report-grid img {
+  width: 100%;
+  max-width: 15mm;
+  border-radius: 1.5mm;
+}
+
+.report-grid__pos {
+  margin-top: 1mm;
+  font-size: 7.5pt;
+  color: #7a6b8a;
+}
+
+.report-grid__name {
+  font-size: 8pt;
+  font-weight: 600;
+}
+
+.report-overview {
+  break-before: page;
+}
+
+.report-readings {
+  break-before: page;
+}
+
+.report-block {
+  display: flex;
+  gap: 4mm;
+  margin-bottom: 4mm;
+  padding: 4mm;
+  border-radius: 4mm;
+  background: #faf7f1;
+  break-inside: avoid;
+}
+
+.report-block__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+  flex: 0 0 17mm;
+}
+
+.report-block__cards img {
+  width: 17mm;
+  border-radius: 1.5mm;
+}
+
+.report-block__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.report-block__text h3 {
+  margin-bottom: 1.5mm;
+  font-size: 11.5pt;
+  color: #5b3a86;
+}
+
+.report-block--summary {
+  background: #f6f0fb;
+  border: 0.4mm solid #d9c8ee;
+}
+
+.report-ending {
+  margin-top: 4mm;
+  padding: 7mm 6mm;
+  border-radius: 5mm;
+  text-align: center;
+  background: linear-gradient(160deg, #3b2358, #1f1433);
+  color: #f8efdc;
+  break-inside: avoid;
+}
+
+.report-ending p + p {
+  margin-top: 3mm;
+}
+
+.report-ending__punchline {
+  font-family: "Nanum Myeongjo", "Batang", serif;
+  font-size: 13pt;
+  font-weight: 700;
+}
+
+@media print {
+  body.report-open {
+    background: #fff;
+  }
+
+  body.report-open > *:not(.report-root) {
+    display: none !important;
+  }
+
+  .report-root {
+    position: static;
+    overflow: visible;
+    background: #fff;
+  }
+
+  .report-toolbar {
+    display: none;
+  }
+
+  .report {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+}
