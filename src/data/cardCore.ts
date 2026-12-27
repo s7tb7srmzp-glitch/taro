@@ -118,7 +118,7 @@ export const CARD_CORE: Record<string, CardCore> = {
   // 소드 4
   "pip-swords-04": { meaning: "지친 몸과 마음을 쉬게 해요", direction: "멈춰 있어요" },
   // 소드 5
-  "pip-swords-05": { meaning: "이겼지만 사이가 상해요", direction: "서로 부딪혀요" },
+  "pip-swords-05": { meaning: "이기려는 마음이 앞서면 실익을 놓쳐요. 승리의 대가를 따져 실익을 택해요", direction: "서로 부딪혀요" },
   // 소드 6
   "pip-swords-06": { meaning: "힘든 곳을 떠나 잔잔한 곳으로 옮겨 가요", direction: "떠나가요" },
   // 소드 7
