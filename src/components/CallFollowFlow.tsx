@@ -4,6 +4,7 @@ import { SpreadBoard } from "./SpreadBoard";
 import { SpreadPicker } from "./SpreadPicker";
 import { StreamPreview } from "./StreamPreview";
 import { ColorPicker } from "./ColorPicker";
+import { BellinePicker } from "./BellinePicker";
 import { CARDS_BY_ID } from "../data/cards";
 import { PositionNames } from "./PositionNames";
 import { CHAT_SPREADS, NAMED_SPREAD_ID, chatSpread } from "../data/chatSpreads";
@@ -18,7 +19,7 @@ interface CallFollowFlowProps {
   preview: string;
   /** Cards already on the table (spread + earlier supplements), greyed out for supplement picks. */
   usedCardIds: Set<string>;
-  onEdit: (patch: Partial<Pick<ExtraCardFlow, "question" | "count" | "kind" | "positionNames">>) => void;
+  onEdit: (patch: Partial<Pick<ExtraCardFlow, "question" | "count" | "kind" | "positionNames" | "belline">>) => void;
   onSelectSpread: (spreadId: string) => void;
   onToggleColor: (colorId: string) => void;
   /** Supplement: start (or resume) picking cards. */
@@ -37,6 +38,7 @@ interface CallFollowFlowProps {
 const KIND_TEXT: Record<FollowReadingKind, { title: string; desc: string }> = {
   supplement: { title: "보충 카드", desc: "기존 리딩의 특정 부분을 1~2장으로 보완" },
   spread: { title: "새 스프레드", desc: "새 질문에 맞춰 등록된 배열을 새로 펼치기" },
+  belline: { title: "벨린 O/X", desc: "예, 아니오로 답할 질문에 분명한 답 보기" },
   color: { title: "컬러타로", desc: "21색으로 마음의 결을 보충해서 보기" },
 };
 
@@ -46,6 +48,7 @@ function statusText(flow: ExtraCardFlow): string {
     case "proposed":
       return "AI가 후속 리딩을 제안했어요. 내담자가 원하면 진행해주세요.";
     case "accepted":
+      if (flow.kind === "belline") return "질문을 확인하고 뽑은 벨린 카드를 눌러주세요.";
       if (flow.kind === "color") return "질문을 확인하고 뽑은 색을 눌러주세요.";
       return flow.kind === "spread" ? "질문을 확인하고 스프레드를 골라 카드를 놓아주세요." : "질문을 확인하고 카드를 뽑아주세요.";
     case "selecting":
@@ -131,6 +134,8 @@ export function CallFollowFlow({
             <span>
               {flow.kind === "spread"
                 ? "새 스프레드로 볼 후속 질문"
+                : flow.kind === "belline"
+                  ? "O/X로 물을 질문 (예, 아니오로 답할 수 있게)"
                 : flow.kind === "color"
                   ? "컬러타로로 확인할 질문"
                   : "보충 카드를 뽑는 목적이나 질문"}
@@ -150,7 +155,9 @@ export function CallFollowFlow({
           {flow.purpose && <p className="call-extra-flow__purpose">목적 · {flow.purpose}</p>}
 
           {/* 3. count / spread */}
-          {flow.kind === "color" ? (
+          {flow.kind === "belline" ? (
+            <BellinePicker draw={flow.belline} onChange={(belline) => onEdit({ belline })} locked={locked} />
+          ) : flow.kind === "color" ? (
             <ColorPicker
               count={flow.count}
               selected={flow.colorIds ?? []}
@@ -277,6 +284,11 @@ export function CallFollowFlow({
               disabled={!hasQuestion || locked}
             >
               {flow.error ? "다시 해석하기" : remaining > 0 ? "뽑은 카드로 해석" : "해석하기"}
+            </button>
+          )}
+          {flow.kind === "belline" && (
+            <button type="button" className="btn btn--primary" onClick={onInterpret} disabled={!hasQuestion || missing > 0 || locked}>
+              {flow.error ? "다시 해석하기" : "해석 생성"}
             </button>
           )}
           {flow.kind === "color" && (

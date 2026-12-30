@@ -75,7 +75,17 @@ export interface CallNotes {
 export type CallNext = "continue" | "extra-card" | "close";
 
 /** A follow-up reading either supplements the existing reading with 1~2 cards or lays out a new spread. */
-export type FollowReadingKind = "supplement" | "spread" | "color";
+export type FollowReadingKind = "supplement" | "spread" | "color" | "belline";
+
+export type BellineAnswer = "O" | "X";
+
+/** Cards drawn from the Horoscope Belline deck for one yes-or-no question. */
+export interface BellineDraw {
+  cards: number[];
+  /** Set only when the counselor picked the answer; otherwise it follows from the cards. */
+  chosen?: BellineAnswer;
+  question?: string;
+}
 
 export interface ExtraCardSuggestion {
   purpose: string;
@@ -113,6 +123,7 @@ export interface ExtraCardFlow {
   cardIds: string[];
   /** Color-tarot mode: the colors drawn (see data/colorTarot). */
   colorIds?: string[];
+  belline?: BellineDraw;
   /** New-spread mode: the chosen registered spread and its positionId -> cardId. */
   spreadId?: string;
   positionNames?: string[];
@@ -177,6 +188,7 @@ export interface CallFollowReading {
   cardIds?: string[];
   /** Color tarot: colors drawn, in order. */
   colorIds?: string[];
+  belline?: BellineDraw;
   result: FollowReadingResult;
   createdAt: string;
 }
@@ -276,6 +288,8 @@ export interface CallSession {
   spreadId: string;
   /** Three-card spread: the positions as named for this story, in order. */
   positionNames?: string[];
+  /** Belline cards read together with the first spread. */
+  belline?: BellineDraw;
   /** positionId -> cardId */
   placements: Record<string, string>;
   script?: CallScript;

@@ -2,6 +2,7 @@ import type { CallFollowReading } from "../lib/types";
 import { CARDS_BY_ID } from "../data/cards";
 import { COLOR_CARDS_BY_ID } from "../data/colorTarot";
 import { CHAT_SPREADS_BY_ID, chatSpread } from "../data/chatSpreads";
+import { bellineAnswer, bellineCardNames } from "../lib/belline";
 import { ChatMessages, CopyButton } from "./ChatMessages";
 import { CallCardStrip } from "./CallCardStrip";
 import { CardFace } from "./CardFace";
@@ -10,6 +11,7 @@ export function readingTypeLabel(reading: CallFollowReading): string {
   if (reading.kind === "spread") {
     return `새 스프레드 · ${(reading.spreadId && CHAT_SPREADS_BY_ID[reading.spreadId]?.name) || reading.spreadId}`;
   }
+  if (reading.kind === "belline") return `벨린 O/X · ${bellineAnswer(reading.belline) ?? ""}`;
   if (reading.kind === "color") {
     return `컬러타로 · ${(reading.colorIds ?? []).map((id) => COLOR_CARDS_BY_ID[id]?.name ?? id).join(", ")}`;
   }
@@ -58,7 +60,11 @@ export function CallFollowReadingView({ reading }: { reading: CallFollowReading 
       </p>
       <p className="call-follow-reading__question">Q. {reading.question}</p>
 
-      {reading.kind === "color" ? (
+      {reading.kind === "belline" && reading.belline ? (
+        <p className="belline__summary">
+          <strong>{bellineAnswer(reading.belline)}</strong> {bellineCardNames(reading.belline)}
+        </p>
+      ) : reading.kind === "color" ? (
         <ul className="color-grid color-grid--result">
           {(reading.colorIds ?? []).map((id) => {
             const color = COLOR_CARDS_BY_ID[id];

@@ -22,6 +22,7 @@ import { analyzeCardMix, cardMixPromptLines } from "./cardMix";
 import { readTextStream } from "./sse";
 import { LOVE_STATUS_JUDGMENT, loveStatusRules } from "./loveStatus";
 import { yearAnswerRules } from "./yearAnswer";
+import { BELLINE_RULES, bellineAnswer, bellineCardNames, bellineFactLines } from "./belline";
 import { isYearSpread, targetYear, withoutThisYear } from "./year";
 
 const ANTHROPIC_MODEL = "claude-sonnet-5";
@@ -262,6 +263,20 @@ const CLOSING_LABELS = ["공감", "핵심흐름", "한마디", "돌봄", "인사
 /** How many recent live turns are replayed verbatim; older ones are folded into a short summary. */
 const RECENT_TURNS = 6;
 
+/**
+ * "내담자" is how the counselor and the app speak about the client. It must not reach the client, so it
+ * becomes the nickname, or drops out where Korean doesn't need a subject.
+ */
+export function addressClient(text: string, nickname: string): string {
+  const name = nickname.trim();
+  const fixed: Record<string, string> = { 가: "이", 는: "은", 를: "을", 와: "과" };
+  return text.replace(/내담자(?:님|분)?([가-힣]*)( ?)/g, (_, tail: string, space: string) => {
+    if (name) return `${name}님${fixed[tail] ?? tail}${space}`;
+    if (["", "이", "가", "은", "는", "의", "께서"].includes(tail)) return "";
+    return `본인${fixed[tail] ?? tail}${space}`;
+  });
+}
+
 type CallCardLine = { position: string; weight: number; card: string };
 
 function requireSpread(spreadId: string, positionNames?: string[]) {
@@ -326,9 +341,11 @@ export function describeSessionCards(session: CallSession): string {
   return [
     spread ? formatCardLines(buildCallCardLines(session, spread)) : "",
     ...counselorReadingLines(Object.values(session.placements)),
+    ...bellineFactLines(session.belline),
     ...readings.map((r) => {
       const next = chatSpread(r.spreadId, r.positionNames);
       const title = `[후속 리딩 ${r.order} — 질문: ${r.question}]`;
+      if (r.kind === "belline") return [title, ...bellineFactLines(r.belline)].join("\n");
       if (r.kind === "color") return [title, ...colorCardLines(r.colorIds ?? [])].join("\n");
       if (r.kind === "spread" && next) return [title, formatCardLines(spreadCardLines(next, r.placements ?? {}))].join("\n");
       return [title, ...(r.cardIds ?? []).map((id) => `- 보충 카드: ${CARDS_BY_ID[id]?.nameKo ?? id}`)].join("\n");
@@ -393,6 +410,7 @@ const CHAT_WRITING_RULES = [
   `채팅 문장 원칙:`,
   `- 내담자가 휴대폰 채팅창에서 읽는 글입니다. 해요체 존댓말로, 한 문장을 짧게 쓰세요.`,
   `- 어려운 타로 용어는 풀어서 쓰고, 한 메시지에 한 가지 이야기만 담으세요.`,
+  `- 읽는 사람을 "내담자"라고 부르지 마세요. 부르지 않아도 되면 생략합니다.`,
   `- 말로 할 때 쓰는 추임새, 괄호 설명, 이모지, 상담사에게 하는 지시는 메시지에 넣지 마세요.`,
   ...CHAT_SAMPLE_WORDS_RULES,
 ];
@@ -501,6 +519,7 @@ function buildCallScriptPrompt(session: CallSession, spreadId: string, spreadNam
     cardLines,
     ...counselorReadingLines(Object.values(session.placements)),
     ``,
+    ...(bellineAnswer(session.belline) ? [...bellineFactLines(session.belline), ...BELLINE_RULES, ``] : []),
     ...(guidance ? [...guidance, ``] : []),
     ...(session.counselorNotes?.length ? [...counselorNoteLines(session), ``] : []),
     ...(spread && isYearSpread(spreadId)
@@ -835,6 +854,9 @@ function describeFollowReading(reading: NonNullable<CallSession["followReadings"
       .map((c) => `${c.position}=${c.card}`)
       .join(", ")}`;
   }
+  if (reading.kind === "belline" && reading.belline) {
+    return `[후속 리딩 ${reading.order} · 벨린 O/X] 질문: ${reading.question} / 뽑은 카드: ${bellineCardNames(reading.belline)} / 답: ${bellineAnswer(reading.belline)}`;
+  }
   if (reading.kind === "color") {
     return `[후속 리딩 ${reading.order} · 컬러타로] 질문: ${reading.question} / 뽑은 색: ${colorNames(reading.colorIds ?? [])}`;
   }
@@ -1108,9 +1130,18 @@ export async function requestCallScript(session: CallSession, onText?: CallOptio
   const raw = await runToCompletion(apiKey, [{ role: "user", content: prompt }], {
     fast: true,
     maxTokens: 8000,
-    onText: onText && ((soFar) => onText(clean(soFar))),
+    onText: onText && ((soFar) => onText(addressClient(clean(soFar), name))),
   });
-  return parseCallScript(clean(raw));
+  // Only what the client reads; the counselor's notes keep the word.
+  const script = parseCallScript(clean(raw));
+  return {
+    ...script,
+    coreConclusion: addressClient(script.coreConclusion, name),
+    detail: addressClient(script.detail, name),
+    questionToAsk: addressClient(script.questionToAsk, name),
+    closing: addressClient(script.closing, name),
+    guide: script.guide && { ...script.guide, text: addressClient(script.guide.text, name) },
+  };
 }
 
 export interface SpreadRecommendation {
@@ -1313,7 +1344,29 @@ export async function requestCallFollowUp(
     ].join("\n"),
   });
 
-  return parseCallReply(await runToCompletion(apiKey, messages, { fast: true, onText }));
+  return requestReply(apiKey, messages, session, onText);
+}
+
+/** A reply with everything the client reads put in words addressed to the client. */
+async function requestReply(
+  apiKey: string,
+  messages: ChatMessage[],
+  session: CallSession,
+  onText?: CallOptions["onText"],
+): Promise<CallReply> {
+  const address = (text: string) => addressClient(text, session.session.querentName);
+  const raw = await runToCompletion(apiKey, messages, { fast: true, onText: onText && ((soFar) => onText(address(soFar))) });
+  const reply = parseCallReply(raw);
+  return {
+    ...reply,
+    answer: address(reply.answer),
+    nextQuestion: address(reply.nextQuestion),
+    extraReading: reply.extraReading && {
+      ...reply.extraReading,
+      cards: address(reply.extraReading.cards),
+      directAnswer: address(reply.extraReading.directAnswer),
+    },
+  };
 }
 
 function followReadingFormat(kind: FollowReadingKind): string {
@@ -1327,7 +1380,9 @@ function followReadingFormat(kind: FollowReadingKind): string {
     `===핵심결론===`,
     `(채팅으로 먼저 보낼 메시지: 후속 질문에 대한 결론 2~3문장. 첫 문장에서 직접 답하고, 가능성으로)`,
     `===카드해석===`,
-    kind === "color"
+    kind === "belline"
+      ? `(채팅 메시지 하나. 첫 줄 "벨린 · 카드 이름들", 다음 줄부터 그 카드들이 왜 이 답을 말하는지와 앞서 펼친 타로가 보여 주는 이유를 4~6문장으로)`
+      : kind === "color"
       ? `(채팅 메시지들. 색마다 문단 하나, 문단 사이 빈 줄. 첫 줄 "컬러타로 · 색 이름", 다음 줄부터 2~3문장)`
       : kind === "spread"
       ? `(채팅 메시지들. 자리마다(8장 이상이면 묶어서) 문단 하나, 문단 사이 빈 줄. 첫 줄 "자리 · 카드", 다음 줄부터 2~3문장)`
@@ -1353,7 +1408,9 @@ function followReadingFormat(kind: FollowReadingKind): string {
     ``,
     `원칙:`,
     `- 반드시 위 "후속 질문"에 먼저 답하세요. 질문을 바꾸거나 넓히지 마세요.`,
-    ...(kind === "color"
+    ...(kind === "belline"
+      ? BELLINE_RULES.slice(1)
+      : kind === "color"
       ? [
           `- 아래에 적힌 색의 뜻(상담사의 컬러타로 자료)을 기준으로 읽고, 일반적인 색채 상식으로 바꾸지 마세요.`,
           `- 후속 질문의 분야(연애·금전·직업·건강·사업)에 해당하는 뜻을 우선하고, 관계없는 분야는 끌어오지 마세요.`,
@@ -1381,7 +1438,7 @@ function followReadingFormat(kind: FollowReadingKind): string {
 
 export type FollowReadingRequest = Pick<
   ExtraCardFlow,
-  "kind" | "question" | "purpose" | "cardIds" | "colorIds" | "spreadId" | "positionNames" | "placements"
+  "kind" | "question" | "purpose" | "cardIds" | "colorIds" | "belline" | "spreadId" | "positionNames" | "placements"
 >;
 
 /**
@@ -1414,6 +1471,14 @@ export async function requestFollowReading(
       ...(CALL_SPREAD_GUIDANCE[next.id] ? [``, ...CALL_SPREAD_GUIDANCE[next.id]] : []),
       ...(nextMix ? [``, ...cardMixPromptLines(nextMix)] : []),
     ];
+  } else if (kind === "belline") {
+    if (!bellineAnswer(flow.belline)) throw new Error("벨린 카드를 고르고 O인지 X인지 정해주세요.");
+    readingLines = [
+      `[후속 리딩 — 벨린 O/X]`,
+      `후속 질문: ${flow.question.trim()}`,
+      `목적: ${flow.purpose?.trim() || "(상담사가 따로 적지 않음)"}`,
+      ...bellineFactLines({ ...flow.belline!, question: undefined }),
+    ];
   } else if (kind === "color") {
     const colorIds = flow.colorIds ?? [];
     if (colorIds.length === 0) throw new Error("색을 먼저 골라주세요.");
@@ -1444,7 +1509,7 @@ export async function requestFollowReading(
     content: [buildContextBlock(session), ``, ...readingLines, ``, followReadingFormat(kind)].join("\n"),
   });
 
-  const reply = parseCallReply(await runToCompletion(apiKey, messages, { fast: true, onText }));
+  const reply = await requestReply(apiKey, messages, session, onText);
   return {
     ...reply,
     cardProposed: false,
@@ -1498,5 +1563,5 @@ export async function requestCallClosing(session: CallSession): Promise<CallClos
     ].join("\n"),
   });
 
-  return parseCallClosing(await runToCompletion(apiKey, messages, { fast: true }));
+  return parseCallClosing(addressClient(await runToCompletion(apiKey, messages, { fast: true }), session.session.querentName));
 }

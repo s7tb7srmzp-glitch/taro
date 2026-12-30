@@ -16,6 +16,7 @@ import { CallClosingPanel } from "./CallClosingPanel";
 import { SettingsPanel } from "./SettingsPanel";
 import { CHAT_SPREADS_BY_ID, chatSpread } from "../data/chatSpreads";
 import type {
+  BellineDraw,
   CallClosing,
   CallExtraCard,
   CallFollowReading,
@@ -46,6 +47,8 @@ import { flowMissingSlots, settledStatus } from "../lib/followReading";
 import { reviewMessage } from "../lib/accuracy";
 import { AskAssistant } from "./AskAssistant";
 import { CopyButton } from "./ChatMessages";
+import { BellinePicker } from "./BellinePicker";
+import { bellineAnswer, bellineCardNames, bellineUndecided } from "../lib/belline";
 import { handoffText } from "../lib/handoff";
 import { MyQuestion } from "./MyQuestion";
 import { isYearSpread } from "../lib/year";
@@ -126,6 +129,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   const [spreadId, setSpreadId] = useState<string | null>(null);
   const [positionNames, setPositionNames] = useState<string[] | undefined>(undefined);
   const [placements, setPlacements] = useState<Record<string, string>>({});
+  const [belline, setBelline] = useState<BellineDraw | undefined>(undefined);
   const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
 
   const [script, setScript] = useState<CallScript | null>(null);
@@ -191,12 +195,14 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     return spread.positions.every((p) => p.optional || placements[p.id]);
   }, [spread, placements]);
 
-  const canGenerate = allSlotsFilled && apiKeyPresent;
+  const canGenerate = allSlotsFilled && apiKeyPresent && !bellineUndecided(belline);
   const generateHint = !allSlotsFilled
     ? "모든 칸에 카드를 배치하면 채팅 답변을 만들 수 있어요."
     : !apiKeyPresent
       ? "설정에서 Anthropic API 키를 먼저 등록해주세요."
-      : undefined;
+      : bellineUndecided(belline)
+        ? "벨린 카드가 O인지 X인지 골라주세요."
+        : undefined;
 
   // Restore a call interrupted by a page refresh (kept in sessionStorage only).
   useEffect(() => {
@@ -209,7 +215,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     if (step !== "live" || !spreadId) return;
     saveCallDraft({ call: buildSession(), saved });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, callId, session, spreadId, positionNames, placements, script, reactions, extraCards, facts, closing, extraFlow, extraLog, followReadings, yearReport, counselorNotes, myQuestions, saved]);
+  }, [step, callId, session, spreadId, positionNames, placements, belline, script, reactions, extraCards, facts, closing, extraFlow, extraLog, followReadings, yearReport, counselorNotes, myQuestions, saved]);
 
   useEffect(() => {
     if (!scrollToReplyRef.current) return;
@@ -264,6 +270,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setSpreadId(null);
     setPositionNames(undefined);
     setPlacements({});
+    setBelline(undefined);
     setScript(null);
     setReactions([]);
     setExtraCards([]);
@@ -293,6 +300,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
     setSpreadId(s.spreadId);
     setPositionNames(s.positionNames);
     setPlacements(s.placements);
+    setBelline(s.belline);
     setScript(s.script ?? null);
     setReactions(s.reactions ?? []);
     setExtraCards(s.extraCards ?? []);
@@ -320,6 +328,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
   function handleStart() {
     if (!canStart) return;
     setPlacements({});
+    setBelline(undefined);
     setScript(null);
     setReactions([]);
     setExtraCards([]);
@@ -364,6 +373,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       spreadId: spreadId!,
       positionNames,
       placements,
+      belline: belline?.cards.length ? belline : undefined,
       script: script ?? undefined,
       reactions,
       extraCards,
@@ -739,6 +749,8 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
         purpose: flow.purpose || undefined,
         ...(flow.kind === "spread"
           ? { spreadId: flow.spreadId, positionNames: flow.positionNames, placements: { ...(flow.placements ?? {}) } }
+          : flow.kind === "belline"
+            ? { belline: flow.belline }
           : flow.kind === "color"
             ? { colorIds: [...(flow.colorIds ?? [])] }
             : { cardIds: [...flow.cardIds] }),
@@ -832,6 +844,24 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       사연, 카드 정보, 붙여넣은 채팅은 답변 생성을 위해 외부 AI(Anthropic Claude API)로
       전송되니, 실제 서비스에서는 내담자에게 이를 안내하고 동의를 받아주세요.
     </p>
+  );
+
+  const bellineFold = (
+    <details className="call-fold no-print">
+      <summary>
+        🔮 벨린 O/X {belline?.cards.length ? `· ${bellineAnswer(belline) ?? "?"} (${bellineCardNames(belline)})` : "함께 보기 (선택)"}
+      </summary>
+      <BellinePicker
+        draw={belline}
+        onChange={(draw) => {
+          setBelline(draw);
+          setSaved(false);
+        }}
+        locked={loading}
+        withQuestion
+      />
+      {script && <p className="call-card-strip__note">벨린 카드를 바꾸면 답변을 다시 생성해주세요.</p>}
+    </details>
   );
 
   if (step === "setup") {
@@ -959,6 +989,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
       {!script ? (
         <>
           {spread && <SpreadBoard spread={spread} placements={placements} onSlotClick={handleSlotClick} />}
+          {bellineFold}
           <CallScriptPanel
             loading={loading}
             error={error}
@@ -968,7 +999,7 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
             preview={preview}
           />
           {spread && canGenerate && (
-            <CopyButton text={handoffText(session, spread, placements)} label="📋 카드와 사연 복사 (지피티에 넘길 때)" />
+            <CopyButton text={handoffText(session, spread, placements, belline)} label="📋 카드와 사연 복사 (지피티에 넘길 때)" />
           )}
           <div className="call-actions no-print">
             <button type="button" className="btn" onClick={handleSave}>
@@ -1001,8 +1032,9 @@ export function CallConsultant({ onExit }: CallConsultantProps) {
                   onSlotClick={handleSlotClick}
                 />
               )}
+              {bellineFold}
               {spread && (
-                <CopyButton text={handoffText(session, spread, placements)} label="📋 카드와 사연 복사 (지피티에 넘길 때)" />
+                <CopyButton text={handoffText(session, spread, placements, belline)} label="📋 카드와 사연 복사 (지피티에 넘길 때)" />
               )}
 
               <section className="call-zone" aria-label="카드 해석">

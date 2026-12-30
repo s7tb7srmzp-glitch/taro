@@ -1468,6 +1468,78 @@ h2 {
 }
 
 /* color tarot */
+.belline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.belline__hint {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.belline__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: 5px;
+}
+
+.belline__card {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 2px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  border-left: 4px solid rgba(244, 233, 216, 0.35);
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  word-break: keep-all;
+  cursor: pointer;
+}
+
+.belline__card--good {
+  border-left-color: #6f8dff;
+}
+
+.belline__card--bad {
+  border-left-color: #ef6a5b;
+}
+
+.belline__card--on {
+  border-color: #ffb648;
+  background: rgba(255, 182, 72, 0.22);
+}
+
+.belline__result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.belline__result p,
+.belline__summary {
+  margin: 0;
+}
+
+.belline__summary strong {
+  font-size: 1.3rem;
+  color: #ffb648;
+  margin-right: 6px;
+}
+
 .color-grid {
   list-style: none;
   margin: 0;
